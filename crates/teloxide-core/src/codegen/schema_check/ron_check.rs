@@ -439,10 +439,6 @@ mod tests {
         let mut exceptions = Exceptions::new(vec![
             // The Inline methods can't set these values
             Exception::MethodField {
-                method: "editMessageTextInline".to_owned(),
-                param: "link_preview_options".to_owned(),
-            },
-            Exception::MethodField {
                 method: "editMessageCaptionInline".to_owned(),
                 param: "link_preview_options".to_owned(),
             },

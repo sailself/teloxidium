@@ -857,6 +857,10 @@ mod tests {
                 object: "User".to_owned(),
                 field_name: "supports_guest_queries".to_owned(),
             },
+            Exception::IgnoreObjectField {
+                object: "User".to_owned(),
+                field_name: "supports_join_request_queries".to_owned(),
+            },
             Exception::IgnoreFieldRequiredObjectName {
                 object: "File".to_owned(),
                 field_name: "file_path".to_owned(),
@@ -1012,6 +1016,10 @@ mod tests {
                 object: "User".to_owned(),
                 field_name: "supports_guest_queries".to_owned(),
             },
+            Exception::IgnoreObjectField {
+                object: "User".to_owned(),
+                field_name: "supports_join_request_queries".to_owned(),
+            },
             // Date is always 0, so we omit it
             Exception::IgnoreObjectField {
                 object: "InaccessibleMessage".to_owned(),
@@ -1050,6 +1058,10 @@ mod tests {
         let mut objects_exceptions = Exceptions::new(vec![
             // Update has custom serialization, and it probably won't be wrong any time soon
             Exception::RemoveObjectFromChecking { object: "Update".to_owned() },
+            // RichText and RichBlock are recursive/untagged/tagged enums checked via their
+            // concrete node structs
+            Exception::RemoveObjectFromChecking { object: "RichText".to_owned() },
+            Exception::RemoveObjectFromChecking { object: "RichBlock".to_owned() },
             // They are in a single struct
             Exception::RemoveObjectFromChecking { object: "MessageOriginUser".to_owned() },
             Exception::RemoveObjectFromChecking { object: "MessageOriginHiddenUser".to_owned() },
@@ -1213,5 +1225,166 @@ fn test_rust_objects() {{
 
         contents = reformat(contents);
         ensure_file_contents(&codegen_path, &contents);
+    }
+
+    #[test]
+    fn test_rich_text_and_rich_block_unions_match_schema() {
+        use std::collections::BTreeMap;
+
+        use serde_json::Value;
+
+        use crate::types::{RichBlock, RichText};
+
+        fn extract_tagged_variants(union_schema: &Value) -> BTreeMap<String, String> {
+            let variants = union_schema["oneOf"]
+                .as_array()
+                .or_else(|| union_schema["anyOf"].as_array())
+                .unwrap_or_else(|| panic!("expected oneOf/anyOf in union schema: {union_schema}"));
+            let mut out = BTreeMap::new();
+            for variant in variants {
+                let tag_prop = &variant["properties"]["type"];
+                let tag = tag_prop["const"]
+                    .as_str()
+                    .or_else(|| tag_prop["enum"].as_array().and_then(|arr| arr.first()?.as_str()))
+                    .unwrap_or_else(|| panic!("missing type tag in variant: {variant}"))
+                    .to_owned();
+                let ref_str = variant["$ref"]
+                    .as_str()
+                    .or_else(|| {
+                        variant["allOf"].as_array()?.iter().find_map(|item| item["$ref"].as_str())
+                    })
+                    .unwrap_or_else(|| panic!("missing $ref in variant: {variant}"));
+                let struct_name = ref_str
+                    .strip_prefix("#/$defs/")
+                    .or_else(|| ref_str.strip_prefix("#/definitions/"))
+                    .unwrap_or_else(|| panic!("unexpected $ref format: {ref_str}"))
+                    .to_owned();
+                out.insert(struct_name, tag);
+            }
+            out
+        }
+
+        let api_schema = get_api_schema();
+
+        let divider = api_schema
+            .objects
+            .iter()
+            .find(|obj| obj.name == "RichBlockDivider")
+            .expect("RichBlockDivider missing from custom_v2.json");
+        match &divider.data {
+            ObjectData::Properties { properties } => {
+                assert!(
+                    properties.iter().any(|prop| prop.name == "type" && prop.required),
+                    "RichBlockDivider must require `type` property"
+                );
+            }
+            other => panic!("expected RichBlockDivider ObjectData::Properties, got {other:?}"),
+        }
+
+        let rich_block_obj = api_schema
+            .objects
+            .iter()
+            .find(|obj| obj.name == "RichBlock")
+            .expect("RichBlock missing from custom_v2.json");
+        let api_block_refs: Vec<String> = match &rich_block_obj.data {
+            ObjectData::AnyOf { any_of } => any_of
+                .iter()
+                .map(|k| match &k.0 {
+                    Kind::Reference { reference } => reference.clone(),
+                    other => {
+                        panic!("unexpected RichBlock alternative in custom_v2.json: {other:?}")
+                    }
+                })
+                .collect(),
+            other => panic!("expected RichBlock ObjectData::AnyOf, got {other:?}"),
+        };
+
+        let rust_block_schema = serde_json::to_value(schema_for!(RichBlock)).unwrap();
+        let rust_block_variants = extract_tagged_variants(&rust_block_schema);
+        assert_eq!(rust_block_variants.len(), 21);
+        assert_eq!(api_block_refs.len(), rust_block_variants.len());
+        for api_ref in &api_block_refs {
+            assert!(
+                rust_block_variants.contains_key(api_ref),
+                "RichBlock variant {api_ref} in custom_v2.json missing from Rust RichBlock"
+            );
+        }
+        assert_eq!(
+            rust_block_variants.get("RichBlockDivider").map(String::as_str),
+            Some("divider")
+        );
+        assert_eq!(
+            rust_block_variants.get("RichBlockSectionHeading").map(String::as_str),
+            Some("heading")
+        );
+        assert_eq!(
+            rust_block_variants.get("RichBlockPreformatted").map(String::as_str),
+            Some("pre")
+        );
+        assert_eq!(
+            rust_block_variants.get("RichBlockBlockQuotation").map(String::as_str),
+            Some("blockquote")
+        );
+        assert_eq!(
+            rust_block_variants.get("RichBlockPullQuotation").map(String::as_str),
+            Some("pullquote")
+        );
+
+        let rich_text_obj = api_schema
+            .objects
+            .iter()
+            .find(|obj| obj.name == "RichText")
+            .expect("RichText missing from custom_v2.json");
+        let mut api_has_string = false;
+        let mut api_has_recursive_array = false;
+        let mut api_text_refs = Vec::new();
+        match &rich_text_obj.data {
+            ObjectData::AnyOf { any_of } => {
+                for item in any_of {
+                    match &item.0 {
+                        Kind::String { .. } => api_has_string = true,
+                        Kind::Array { array } => {
+                            if let Kind::Reference { reference } = &array.0 {
+                                if reference == "RichText" {
+                                    api_has_recursive_array = true;
+                                }
+                            }
+                        }
+                        Kind::Reference { reference } => api_text_refs.push(reference.clone()),
+                        other => {
+                            panic!("unexpected RichText alternative in custom_v2.json: {other:?}")
+                        }
+                    }
+                }
+            }
+            other => panic!("expected RichText ObjectData::AnyOf, got {other:?}"),
+        }
+        assert!(api_has_string, "RichText in custom_v2.json must allow String");
+        assert!(api_has_recursive_array, "RichText in custom_v2.json must allow Vec<RichText>");
+
+        let rust_text_schema = serde_json::to_value(schema_for!(RichText)).unwrap();
+        let top_any_of = rust_text_schema["anyOf"]
+            .as_array()
+            .unwrap_or_else(|| panic!("expected anyOf on RichText schema: {rust_text_schema}"));
+        assert!(top_any_of.iter().any(|entry| entry["type"] == "string"));
+        assert!(top_any_of.iter().any(|entry| entry["type"] == "array"));
+        assert!(top_any_of.iter().any(|entry| {
+            entry["$ref"] == "#/$defs/RichTextFormatted"
+                || entry["$ref"] == "#/definitions/RichTextFormatted"
+        }));
+
+        let formatted_schema = rust_text_schema["$defs"]
+            .get("RichTextFormatted")
+            .or_else(|| rust_text_schema["definitions"].get("RichTextFormatted"))
+            .expect("missing RichTextFormatted schema definition");
+        let rust_text_variants = extract_tagged_variants(formatted_schema);
+        assert_eq!(rust_text_variants.len(), 25);
+        assert_eq!(api_text_refs.len(), rust_text_variants.len());
+        for api_ref in &api_text_refs {
+            assert!(
+                rust_text_variants.contains_key(api_ref),
+                "RichText variant {api_ref} in custom_v2.json missing from Rust RichTextFormatted"
+            );
+        }
     }
 }

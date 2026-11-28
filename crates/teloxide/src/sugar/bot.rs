@@ -67,6 +67,18 @@ pub trait BotMessagesExt: Requester {
     where
         T: Into<String>;
 
+    /// This function is the same as [`Bot::edit_message_text`] with
+    /// [`InputRichMessage`], but can take in [`Message`] to edit it.
+    ///
+    /// [`Bot::edit_message_text`]: crate::Bot::edit_message_text
+    /// [`InputRichMessage`]: crate::types::InputRichMessage
+    /// [`Message`]: crate::types::Message
+    fn edit_rich_message(
+        &self,
+        message: &Message,
+        rich_message: InputRichMessage,
+    ) -> Self::EditMessageText;
+
     /// This function is the same as [`Bot::edit_message_caption`],
     /// but can take in [`Message`] to edit it.
     ///
@@ -154,7 +166,28 @@ where
     where
         T: Into<String>,
     {
-        self.edit_message_text(message.chat.id, message.id, text)
+        let mut req = self.edit_message_text(message.chat.id, message.id).text(text);
+        if let MessageKind::Common(MessageCommon { business_connection_id: Some(id), .. }) =
+            &message.kind
+        {
+            req = req.business_connection_id(id.clone());
+        }
+        req
+    }
+
+    fn edit_rich_message(
+        &self,
+        message: &Message,
+        rich_message: InputRichMessage,
+    ) -> Self::EditMessageText {
+        let mut req =
+            self.edit_message_text(message.chat.id, message.id).rich_message(rich_message);
+        if let MessageKind::Common(MessageCommon { business_connection_id: Some(id), .. }) =
+            &message.kind
+        {
+            req = req.business_connection_id(id.clone());
+        }
+        req
     }
 
     fn edit_caption(&self, message: &Message) -> Self::EditMessageCaption {
@@ -195,5 +228,63 @@ where
             }
         })
         .flatten()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use teloxide_core::Bot;
+
+    #[test]
+    fn edit_text_and_edit_rich_message_sugar() {
+        use teloxide_core::requests::HasPayload;
+
+        let bot = Bot::new("TOKEN");
+        let msg: Message = serde_json::from_str(
+            r#"{
+                "message_id": 15,
+                "chat": { "id": 123, "first_name": "Alice", "type": "private" },
+                "date": 1700000000,
+                "text": "old"
+            }"#,
+        )
+        .unwrap();
+
+        let text_req = bot.edit_text(&msg, "new");
+        assert_eq!(text_req.text.as_deref(), Some("new"));
+        assert!(text_req.rich_message.is_none());
+        assert!(text_req.business_connection_id.is_none());
+
+        let rich_req = bot.edit_rich_message(&msg, InputRichMessage::markdown("**new**"));
+        assert!(rich_req.text.is_none());
+        assert_eq!(
+            rich_req.rich_message.as_ref().and_then(|r| r.markdown.as_deref()),
+            Some("**new**")
+        );
+        assert!(rich_req.business_connection_id.is_none());
+
+        let biz_msg: Message = serde_json::from_str(
+            r#"{
+                "message_id": 16,
+                "chat": { "id": 123, "first_name": "Alice", "type": "private" },
+                "date": 1700000000,
+                "business_connection_id": "bc-1",
+                "text": "old biz"
+            }"#,
+        )
+        .unwrap();
+
+        let biz_text_json =
+            serde_json::to_value(bot.edit_text(&biz_msg, "new biz").payload_ref()).unwrap();
+        assert_eq!(biz_text_json["business_connection_id"], "bc-1");
+        assert_eq!(biz_text_json["text"], "new biz");
+
+        let biz_rich_json = serde_json::to_value(
+            bot.edit_rich_message(&biz_msg, InputRichMessage::html("<b>new biz</b>")).payload_ref(),
+        )
+        .unwrap();
+        assert_eq!(biz_rich_json["business_connection_id"], "bc-1");
+        assert_eq!(biz_rich_json["rich_message"]["html"], "<b>new biz</b>");
     }
 }

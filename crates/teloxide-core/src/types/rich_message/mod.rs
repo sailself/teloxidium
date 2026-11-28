@@ -6,6 +6,12 @@ use url::Url;
 
 use crate::types::{FileId, MessageEntity, MessageEntityKind, User};
 
+mod blocks;
+mod input;
+mod text;
+
+pub use self::{blocks::*, input::*, text::*};
+
 /// An incoming [rich formatted message](https://core.telegram.org/bots/api#richmessage).
 #[serde_with::skip_serializing_none]
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -13,12 +19,22 @@ use crate::types::{FileId, MessageEntity, MessageEntityKind, User};
 pub struct RichMessage {
     /// Bot API block objects in message order. The original JSON is retained,
     /// including fields and block types unknown to this version of the library.
+    #[cfg_attr(test, schemars(with = "Vec<RichBlock>"))]
     pub blocks: Vec<Value>,
     /// Whether the message should be shown right-to-left.
     pub is_rtl: Option<bool>,
 }
 
 impl RichMessage {
+    /// Decodes [`Self::blocks`] into strongly-typed [`RichBlock`] values.
+    ///
+    /// Fails as a whole (`Err`) if any block or nested rich node is unknown to
+    /// this library version or fails to decode, while [`Self::blocks`] always
+    /// retains the original raw JSON.
+    pub fn blocks_typed(&self) -> Result<Vec<RichBlock>, serde_json::Error> {
+        self.blocks.iter().map(RichBlock::deserialize).collect()
+    }
+
     /// Extracts readable text, link and user entities, mentions, and file
     /// references from the rich content. The original blocks remain available
     /// in [`Self::blocks`] for consumers that need the full formatting.
@@ -389,5 +405,156 @@ mod tests {
             &reply.kind, Some(ExternalReplyInfoKind::Photo(sizes)) if sizes[0].file.id.0 == "photo"
         ));
         assert_eq!(serde_json::to_value(reply).unwrap()["photo"][0]["file_id"], "photo");
+    }
+
+    #[test]
+    fn bot_api_10_1_typed_rich_text_blocks_and_input_roundtrip() {
+        let user = json!({"id": 42, "is_bot": false, "first_name": "Ada"});
+        let text_nodes = json!([
+            "plain ",
+            [
+                {"type": "bold", "text": "b"},
+                {"type": "italic", "text": "i"},
+                {"type": "underline", "text": "u"},
+                {"type": "strikethrough", "text": "s"},
+                {"type": "spoiler", "text": "sp"},
+                {"type": "date_time", "text": "today", "unix_time": 1700000000, "date_time_format": "D"},
+                {"type": "text_mention", "text": "Ada", "user": user},
+                {"type": "subscript", "text": "2"},
+                {"type": "superscript", "text": "3"},
+                {"type": "marked", "text": "hl"},
+                {"type": "code", "text": "x()"},
+                {"type": "custom_emoji", "custom_emoji_id": "ce-1", "alternative_text": "🚀"},
+                {"type": "mathematical_expression", "expression": "E=mc^2"},
+                {"type": "url", "text": "site", "url": "https://example.org/"},
+                {"type": "email_address", "text": "mail", "email_address": "a@example.org"},
+                {"type": "phone_number", "text": "tel", "phone_number": "+15551234"},
+                {"type": "bank_card_number", "text": "card", "bank_card_number": "4111111111111111"},
+                {"type": "mention", "text": "@ada", "username": "ada"},
+                {"type": "hashtag", "text": "#rust", "hashtag": "#rust"},
+                {"type": "cashtag", "text": "$TON", "cashtag": "$TON"},
+                {"type": "bot_command", "text": "/start", "bot_command": "/start"},
+                {"type": "anchor", "name": "sec1"},
+                {"type": "anchor_link", "text": "go sec1", "anchor_name": "sec1"},
+                {"type": "reference", "text": "ref1", "name": "r1"},
+                {"type": "reference_link", "text": "see ref1", "reference_name": "r1"}
+            ]
+        ]);
+        let rich_text: RichText = serde_json::from_value(text_nodes.clone()).unwrap();
+        assert_eq!(serde_json::to_value(&rich_text).unwrap(), text_nodes);
+
+        let all_blocks = json!([
+            {"type": "paragraph", "text": rich_text},
+            {"type": "heading", "text": "Title", "size": 1},
+            {"type": "pre", "text": "fn main() {}", "language": "rust"},
+            {"type": "footer", "text": "Endnote"},
+            {"type": "divider"},
+            {"type": "mathematical_expression", "expression": "a^2+b^2=c^2"},
+            {"type": "anchor", "name": "top"},
+            {"type": "list", "items": [{
+                "label": "a.",
+                "blocks": [{"type": "paragraph", "text": "item"}],
+                "has_checkbox": true,
+                "is_checked": true,
+                "value": 1,
+                "type": "a"
+            }]},
+            {"type": "blockquote", "blocks": [{"type": "paragraph", "text": "quote"}], "credit": "Source"},
+            {"type": "pullquote", "text": "Highlighted quote", "credit": "Editor"},
+            {"type": "collage", "blocks": [{"type": "photo", "photo": [{"file_id": "p1", "file_unique_id": "pu1", "width": 100, "height": 100, "file_size": 1024}]}]},
+            {"type": "slideshow", "blocks": [{"type": "photo", "photo": [{"file_id": "p2", "file_unique_id": "pu2", "width": 100, "height": 100, "file_size": 1024}], "has_spoiler": true}], "caption": {"text": "Slides", "credit": "Author"}},
+            {"type": "table", "cells": [[{"text": "H", "is_header": true, "colspan": 2, "rowspan": 1, "align": "center", "valign": "middle"}]], "is_bordered": true, "is_striped": true, "caption": "Data"},
+            {"type": "details", "summary": "More", "blocks": [{"type": "paragraph", "text": "Hidden"}], "is_open": true},
+            {"type": "map", "location": {"latitude": 1.5, "longitude": 2.5}, "zoom": 12, "width": 400, "height": 300},
+            {"type": "animation", "animation": {"file_id": "a1", "file_unique_id": "au1", "width": 64, "height": 64, "duration": 1, "file_size": 1024}},
+            {"type": "audio", "audio": {"file_id": "aud1", "file_unique_id": "audu1", "duration": 5, "file_size": 1024}},
+            {"type": "photo", "photo": [{"file_id": "p3", "file_unique_id": "pu3", "width": 100, "height": 100, "file_size": 1024}]},
+            {"type": "video", "video": {"file_id": "v1", "file_unique_id": "vu1", "width": 128, "height": 128, "duration": 4, "file_size": 1024}},
+            {"type": "voice_note", "voice_note": {"file_id": "vn1", "file_unique_id": "vnu1", "duration": 2, "file_size": 1024}},
+            {"type": "thinking", "text": "Thinking..."}
+        ]);
+
+        let rich_msg: RichMessage =
+            serde_json::from_value(json!({"blocks": all_blocks, "is_rtl": false})).unwrap();
+        let typed = rich_msg.blocks_typed().unwrap();
+        assert_eq!(typed.len(), 21);
+        assert_eq!(serde_json::to_value(&typed).unwrap(), all_blocks);
+
+        let unknown_align: RichBlockTableCell = serde_json::from_value(json!({
+            "text": "Cell",
+            "align": "justify",
+            "valign": "baseline"
+        }))
+        .unwrap();
+        assert_eq!(unknown_align.align, RichBlockTableCellAlign::Unknown);
+        assert_eq!(unknown_align.valign, RichBlockTableCellValign::Unknown);
+
+        let input = InputRichMessage::html("<b>Hi</b>").is_rtl(true).skip_entity_detection(true);
+        let input_content = crate::types::InputMessageContent::RichMessage(
+            InputRichMessageContent::new(input.clone()),
+        );
+        let serialized_content = serde_json::to_value(&input_content).unwrap();
+        assert_eq!(serialized_content["rich_message"]["html"], "<b>Hi</b>");
+        assert_eq!(serialized_content["rich_message"]["is_rtl"], true);
+        assert_eq!(serialized_content["rich_message"]["skip_entity_detection"], true);
+        let deserialized_content: crate::types::InputMessageContent =
+            serde_json::from_value(serialized_content.clone()).unwrap();
+        assert_eq!(deserialized_content, input_content);
+        assert_eq!(serde_json::to_value(&deserialized_content).unwrap(), serialized_content);
+    }
+
+    #[test]
+    fn input_rich_message_rejects_empty_and_ambiguous_sources() {
+        assert!(serde_json::from_value::<InputRichMessage>(json!({})).is_err());
+        assert!(serde_json::from_value::<InputRichMessage>(json!({
+            "html": "<b>a</b>",
+            "markdown": "**a**"
+        }))
+        .is_err());
+
+        let empty = InputRichMessage {
+            html: None,
+            markdown: None,
+            is_rtl: None,
+            skip_entity_detection: None,
+        };
+        assert!(serde_json::to_value(&empty).is_err());
+
+        let both = InputRichMessage {
+            html: Some("<b>a</b>".to_owned()),
+            markdown: Some("**a**".to_owned()),
+            is_rtl: None,
+            skip_entity_detection: None,
+        };
+        assert!(serde_json::to_value(&both).is_err());
+    }
+
+    #[test]
+    fn update_with_unknown_child_in_known_block_retains_raw_json_while_blocks_typed_errors() {
+        let raw_rich = json!({
+            "blocks": [{
+                "type": "blockquote",
+                "blocks": [
+                    {"type": "paragraph", "text": "Hello"},
+                    {"type": "future_widget", "data": 123}
+                ]
+            }]
+        });
+        let raw_update = json!({
+            "update_id": 99,
+            "message": {
+                "message_id": 12,
+                "date": 1700000000,
+                "chat": {"id": 42, "type": "private"},
+                "rich_message": raw_rich
+            }
+        });
+        let update: crate::types::Update = serde_json::from_value(raw_update).unwrap();
+        let crate::types::UpdateKind::Message(message) = update.kind else {
+            panic!("expected a message")
+        };
+        let rich = message.rich_message().unwrap();
+        assert_eq!(serde_json::to_value(rich).unwrap(), raw_rich);
+        assert!(rich.blocks_typed().is_err());
     }
 }

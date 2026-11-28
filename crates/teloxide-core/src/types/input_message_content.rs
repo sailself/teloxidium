@@ -1,7 +1,9 @@
 use reqwest::Url;
 use serde::{Deserialize, Serialize};
 
-use crate::types::{LabeledPrice, LinkPreviewOptions, LivePeriod, MessageEntity, ParseMode};
+use crate::types::{
+    InputRichMessageContent, LabeledPrice, LinkPreviewOptions, LivePeriod, MessageEntity, ParseMode,
+};
 
 /// This object represents the content of a message to be sent as a result of an
 /// inline query.
@@ -11,9 +13,10 @@ use crate::types::{LabeledPrice, LinkPreviewOptions, LivePeriod, MessageEntity, 
 #[cfg_attr(test, derive(schemars::JsonSchema))]
 #[serde(untagged)]
 pub enum InputMessageContent {
+    RichMessage(InputRichMessageContent),
     Text(InputMessageContentText),
-    Location(InputMessageContentLocation),
     Venue(InputMessageContentVenue),
+    Location(InputMessageContentLocation),
     Contact(InputMessageContentContact),
     Invoice(InputMessageContentInvoice),
 }
@@ -661,5 +664,33 @@ mod tests {
 
         let actual_json = serde_json::to_string(&contact_content).unwrap();
         assert_eq!(expected_json, actual_json);
+    }
+
+    #[test]
+    fn rich_message_precedes_text_and_venue_precedes_location_on_decode() {
+        let rich_and_text = serde_json::json!({
+            "message_text": "fallback",
+            "rich_message": { "markdown": "**Rich**" }
+        });
+        let decoded_rich: InputMessageContent = serde_json::from_value(rich_and_text).unwrap();
+        assert!(matches!(decoded_rich, InputMessageContent::RichMessage(_)));
+        let reserialized_rich = serde_json::to_value(&decoded_rich).unwrap();
+        assert_eq!(
+            reserialized_rich,
+            serde_json::json!({
+                "rich_message": { "markdown": "**Rich**" }
+            })
+        );
+
+        let venue_json = serde_json::json!({
+            "latitude": 59.08,
+            "longitude": 38.4326,
+            "title": "Coffee Shop",
+            "address": "123 Main St"
+        });
+        let decoded_venue: InputMessageContent =
+            serde_json::from_value(venue_json.clone()).unwrap();
+        assert!(matches!(decoded_venue, InputMessageContent::Venue(_)));
+        assert_eq!(serde_json::to_value(&decoded_venue).unwrap(), venue_json);
     }
 }

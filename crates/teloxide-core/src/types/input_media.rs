@@ -920,6 +920,31 @@ impl InputMedia {
     }
 }
 
+/// Represents an HTTP link to be sent.
+///
+/// [The official docs](https://core.telegram.org/bots/api#inputmedialink).
+#[derive(Clone, Debug, Eq, Hash, PartialEq, Serialize)]
+#[cfg_attr(test, derive(schemars::JsonSchema))]
+pub struct InputMediaLink {
+    /// HTTP URL of the link.
+    pub url: reqwest::Url,
+}
+
+impl InputMediaLink {
+    /// Creates a new [`InputMediaLink`].
+    #[must_use]
+    pub const fn new(url: reqwest::Url) -> Self {
+        Self { url }
+    }
+
+    /// Sets the HTTP URL of the link.
+    #[must_use]
+    pub fn url(mut self, val: reqwest::Url) -> Self {
+        self.url = val;
+        self
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

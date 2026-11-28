@@ -3,6 +3,23 @@ Note that the list of required changes is not fully exhaustive and it may lack s
 
 ## unreleased
 
+## 0.23 -> 0.24
+
+### teloxide-core & teloxide
+
+- **`EditMessageText` & `EditMessageTextInline`:**
+  - `text` is now optional (`Option<String>`) and `rich_message: Option<InputRichMessage>` was added. `Requester::edit_message_text(chat_id, message_id)` and `Requester::edit_message_text_inline(inline_message_id)` no longer take `text` as a positional parameter; pass `.text(...)` or `.rich_message(...)` via the payload setters (or use `BotMessagesExt::edit_text` / `BotMessagesExt::edit_rich_message`).
+- **`SendMessageDraft`:**
+  - `text` is now optional (`Option<String>`). `Requester::send_message_draft(chat_id, draft_id)` no longer takes `text` positionally; call `.text(...)` when providing draft text.
+- **`SendGame`, `SendChecklist`, & `EditMessageChecklist`:**
+  - Widened `chat_id` from `ChatId` to `Recipient` in payloads, `Requester`, `Bot`, and `ErasedRequester`. Concrete `ChatId`, `UserId`, and `String` arguments continue to compile via both `Requester` and `ErasedRequester`'s `Requester` impl (`bot.erase().send_game(ChatId(1), ...)`). Generic callers constrained on `C: Into<ChatId>` do not satisfy `Into<Recipient>` and should convert to a concrete `ChatId` first (`let chat_id: ChatId = chat_id.into();`). Direct `ErasedRequester` trait method calls and direct `payloads::{SendGame, SendChecklist, EditMessageChecklist}` struct field consumers must update `ChatId` → `Recipient`.
+- **Custom `Requester` implementations:**
+  - Must implement `SendRichMessage` (`send_rich_message`), `SendRichMessageDraft` (`send_rich_message_draft`), `AnswerChatJoinRequestQuery` (`answer_chat_join_request_query`), and `SendChatJoinRequestWebApp` (`send_chat_join_request_web_app`) associated types and methods.
+- **New `#[serde(untagged)]` / `#[serde(tag = "type")]` enum variants:**
+  - Added `InputMessageContent::RichMessage(InputRichMessageContent)` and `InputPollOptionMedia::Link(InputMediaLink)`. Update exhaustive `match` arms.
+- **New struct fields (`PollMedia`, `ChatJoinRequest`, `ChatFullInfo`, `Me`):**
+  - Added `link: Option<Link>` to `PollMedia`, `query_id: Option<ChatJoinRequestQueryId>` to `ChatJoinRequest`, `guard_bot: Option<User>` to `ChatFullInfo`, and `supports_join_request_queries: bool` (`#[serde(default)]`) to `Me`. Update exhaustive struct literals.
+
 ## 0.23.1 -> 0.23.2
 
 ### teloxide-core & teloxide

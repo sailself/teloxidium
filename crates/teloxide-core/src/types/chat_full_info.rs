@@ -109,6 +109,10 @@ pub struct ChatFullInfo {
     /// The number of Telegram Stars a general user has to pay to send a
     /// message to the chat
     pub paid_message_star_count: Option<u32>,
+
+    /// The bot that processes join request queries in the chat. The field is
+    /// only available to chat administrators.
+    pub guard_bot: Option<User>,
 }
 
 #[serde_with::skip_serializing_none]
@@ -802,6 +806,7 @@ mod tests {
             max_reaction_count: 0,
             unique_gift_colors: None,
             paid_message_star_count: None,
+            guard_bot: None,
         };
         let actual = from_str(
             r#"{
@@ -869,6 +874,7 @@ mod tests {
             max_reaction_count: 0,
             unique_gift_colors: None,
             paid_message_star_count: None,
+            guard_bot: None,
         };
         eprintln!("{}", to_string(&chat).unwrap());
         assert_eq!(
@@ -934,6 +940,7 @@ mod tests {
             max_reaction_count: 0,
             unique_gift_colors: None,
             paid_message_star_count: None,
+            guard_bot: None,
         };
 
         let json = to_string(&chat).unwrap();
@@ -1016,6 +1023,35 @@ mod tests {
 
         let serialized = to_string(&chat).unwrap();
         let roundtrip: ChatFullInfo = from_str(&serialized).unwrap();
+        assert_eq!(chat, roundtrip);
+    }
+
+    #[test]
+    fn bot_api_10_1_guard_bot_roundtrip() {
+        let json = r#"{
+            "id": -100999,
+            "type": "supergroup",
+            "title": "Guarded Room",
+            "accent_color_id": 1,
+            "max_reaction_count": 5,
+            "guard_bot": {
+                "id": 9001,
+                "is_bot": true,
+                "first_name": "Guard",
+                "username": "GuardBot"
+            },
+            "accepted_gift_types": {
+                "unlimited_gifts": false,
+                "limited_gifts": false,
+                "unique_gifts": false,
+                "premium_subscription": false,
+                "gifts_from_channels": false
+            }
+        }"#;
+
+        let chat: ChatFullInfo = from_str(json).unwrap();
+        assert_eq!(chat.guard_bot.as_ref().map(|u| u.id.0), Some(9001));
+        let roundtrip: ChatFullInfo = from_str(&to_string(&chat).unwrap()).unwrap();
         assert_eq!(chat, roundtrip);
     }
 

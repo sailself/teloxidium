@@ -223,6 +223,10 @@ where
         send_contact,
         send_dice,
         send_chat_action,
+        send_rich_message,
+        send_rich_message_draft,
+        answer_chat_join_request_query,
+        send_chat_join_request_web_app,
         set_message_reaction,
         delete_all_message_reactions,
         delete_message_reaction,
@@ -406,8 +410,6 @@ impl_visit_parse_modes! {
     SendDocument => [parse_mode],
     SendAnimation => [parse_mode],
     SendVoice => [parse_mode],
-    EditMessageText => [parse_mode],
-    EditMessageTextInline => [parse_mode],
     EditMessageCaption => [parse_mode],
     EditMessageCaptionInline => [parse_mode],
     SendPaidMedia => [parse_mode],
@@ -446,11 +448,28 @@ impl VisitParseModes for AnswerGuestQuery {
     }
 }
 
+impl VisitParseModes for EditMessageText {
+    fn visit_parse_modes(&mut self, mut visitor: impl FnMut(&mut Option<ParseMode>)) {
+        if self.rich_message.is_none() && self.entities.is_none() {
+            visitor(&mut self.parse_mode);
+        }
+    }
+}
+
+impl VisitParseModes for EditMessageTextInline {
+    fn visit_parse_modes(&mut self, mut visitor: impl FnMut(&mut Option<ParseMode>)) {
+        if self.rich_message.is_none() && self.entities.is_none() {
+            visitor(&mut self.parse_mode);
+        }
+    }
+}
+
 impl VisitParseModes for SendMessageDraft {
     fn visit_parse_modes(&mut self, mut visitor: impl FnMut(&mut Option<ParseMode>)) {
         // Explicit `entities` take precedence over `DefaultParseMode` so Telegram
-        // does not reject or re-parse entity-formatted draft text.
-        if self.entities.is_none() {
+        // does not reject or re-parse entity-formatted draft text, and rich or
+        // empty/omitted-text drafts do not send a stray `parse_mode`.
+        if self.text.as_deref().is_some_and(|text| !text.is_empty()) && self.entities.is_none() {
             visitor(&mut self.parse_mode);
         }
     }
@@ -613,9 +632,14 @@ fn visit_parse_modes_in_input_media(
 mod tests {
     use super::*;
     use crate::{
-        payloads::{SendLivePhotoSetters, SendMessageDraftSetters, SendPollSetters},
+        payloads::{
+            EditMessageTextInlineSetters, EditMessageTextSetters, SendLivePhotoSetters,
+            SendMessageDraftSetters, SendPollSetters,
+        },
         requests::HasPayload,
-        types::{ChatId, DraftId, InputPollOption, MessageEntity, ParseMode},
+        types::{
+            ChatId, DraftId, InputPollOption, InputRichMessage, MessageEntity, MessageId, ParseMode,
+        },
         Bot,
     };
 
@@ -623,17 +647,20 @@ mod tests {
     fn send_message_draft_uses_default_and_preserves_explicit_parse_mode() {
         let bot = DefaultParseMode::new(Bot::new("test-token"), ParseMode::MarkdownV2);
 
-        let mut req = bot.send_message_draft(ChatId(42), DraftId(1), "*hello*");
+        let mut req = bot.send_message_draft(ChatId(42), DraftId(1)).text("*hello*");
         req.payload_mut().visit_parse_modes(|mode| _ = mode.get_or_insert(bot.parse_mode()));
         assert_eq!(req.payload_ref().parse_mode, Some(ParseMode::MarkdownV2));
 
-        let mut explicit =
-            bot.send_message_draft(ChatId(42), DraftId(2), "<b>hi</b>").parse_mode(ParseMode::Html);
+        let mut explicit = bot
+            .send_message_draft(ChatId(42), DraftId(2))
+            .text("<b>hi</b>")
+            .parse_mode(ParseMode::Html);
         explicit.payload_mut().visit_parse_modes(|mode| _ = mode.get_or_insert(bot.parse_mode()));
         assert_eq!(explicit.payload_ref().parse_mode, Some(ParseMode::Html));
 
         let mut with_entities = bot
-            .send_message_draft(ChatId(42), DraftId(3), "2 < 3")
+            .send_message_draft(ChatId(42), DraftId(3))
+            .text("2 < 3")
             .entities([MessageEntity::bold(0, 5)]);
         with_entities
             .payload_mut()
@@ -642,6 +669,36 @@ mod tests {
         let serialized = serde_json::to_value(with_entities.payload_ref()).unwrap();
         assert!(serialized.get("parse_mode").is_none());
         assert!(serialized.get("entities").is_some());
+
+        let mut omitted_draft = bot.send_message_draft(ChatId(42), DraftId(4));
+        omitted_draft
+            .payload_mut()
+            .visit_parse_modes(|mode| _ = mode.get_or_insert(bot.parse_mode()));
+        assert_eq!(omitted_draft.payload_ref().parse_mode, None);
+
+        let mut empty_draft = bot.send_message_draft(ChatId(42), DraftId(5)).text("");
+        empty_draft
+            .payload_mut()
+            .visit_parse_modes(|mode| _ = mode.get_or_insert(bot.parse_mode()));
+        assert_eq!(empty_draft.payload_ref().parse_mode, None);
+
+        let mut rich_edit = bot
+            .edit_message_text(ChatId(42), MessageId(9))
+            .rich_message(InputRichMessage::markdown("**rich**"));
+        rich_edit.payload_mut().visit_parse_modes(|mode| _ = mode.get_or_insert(bot.parse_mode()));
+        assert_eq!(rich_edit.payload_ref().parse_mode, None);
+
+        let mut text_edit = bot.edit_message_text_inline("inline-1").text("hello");
+        text_edit.payload_mut().visit_parse_modes(|mode| _ = mode.get_or_insert(bot.parse_mode()));
+        assert_eq!(text_edit.payload_ref().parse_mode, Some(ParseMode::MarkdownV2));
+
+        let mut inline_rich_edit = bot
+            .edit_message_text_inline("inline-2")
+            .rich_message(InputRichMessage::html("<b>rich</b>"));
+        inline_rich_edit
+            .payload_mut()
+            .visit_parse_modes(|mode| _ = mode.get_or_insert(bot.parse_mode()));
+        assert_eq!(inline_rich_edit.payload_ref().parse_mode, None);
     }
 
     #[test]
@@ -914,6 +971,35 @@ mod tests {
             );
             assert_eq!(fields.get("description_parse_mode"), None);
             assert!(fields.contains_key("description_entities"));
+        }
+    }
+
+    #[tokio::test]
+    async fn edit_message_text_inline_rich_message_send_and_send_ref_over_transport() {
+        let ok_true = serde_json::json!({ "ok": true, "result": true }).to_string();
+        let (api_url, rx) = spawn_capture_server(vec![ok_true.clone(), ok_true]);
+        let bot = DefaultParseMode::new(
+            Bot::with_client("test-token", reqwest::Client::new()).set_api_url(api_url),
+            ParseMode::MarkdownV2,
+        );
+
+        let req = bot
+            .edit_message_text_inline("inline-rich-1")
+            .rich_message(InputRichMessage::markdown("**Hi**"));
+        assert_eq!(req.send_ref().await.unwrap(), crate::types::True);
+        assert_eq!(req.send().await.unwrap(), crate::types::True);
+
+        for _ in 0..2 {
+            let (line, _headers, body) = rx.recv().unwrap();
+            assert!(line.starts_with("POST /bottest-token/EditMessageText "), "{line}");
+            let json: serde_json::Value = serde_json::from_slice(&body).unwrap();
+            assert_eq!(
+                json,
+                serde_json::json!({
+                    "inline_message_id": "inline-rich-1",
+                    "rich_message": { "markdown": "**Hi**" }
+                })
+            );
         }
     }
 

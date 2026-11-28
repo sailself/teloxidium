@@ -200,6 +200,10 @@ where
         copy_message,
         copy_messages,
         send_message,
+        send_rich_message,
+        send_rich_message_draft,
+        answer_chat_join_request_query,
+        send_chat_join_request_web_app,
         send_message_draft,
         send_photo,
         send_live_photo,
@@ -405,11 +409,35 @@ trait ErasableRequester<'a> {
         text: String,
     ) -> ErasedRequest<'a, SendMessage, Self::Err>;
 
+    fn send_rich_message(
+        &self,
+        chat_id: Recipient,
+        rich_message: InputRichMessage,
+    ) -> ErasedRequest<'a, SendRichMessage, Self::Err>;
+
+    fn send_rich_message_draft(
+        &self,
+        chat_id: ChatId,
+        draft_id: DraftId,
+        rich_message: InputRichMessage,
+    ) -> ErasedRequest<'a, SendRichMessageDraft, Self::Err>;
+
+    fn answer_chat_join_request_query(
+        &self,
+        chat_join_request_query_id: ChatJoinRequestQueryId,
+        result: ChatJoinRequestQueryResult,
+    ) -> ErasedRequest<'a, AnswerChatJoinRequestQuery, Self::Err>;
+
+    fn send_chat_join_request_web_app(
+        &self,
+        chat_join_request_query_id: ChatJoinRequestQueryId,
+        web_app_url: Url,
+    ) -> ErasedRequest<'a, SendChatJoinRequestWebApp, Self::Err>;
+
     fn send_message_draft(
         &self,
         chat_id: ChatId,
         draft_id: DraftId,
-        text: String,
     ) -> ErasedRequest<'a, SendMessageDraft, Self::Err>;
 
     fn forward_message(
@@ -538,7 +566,7 @@ trait ErasableRequester<'a> {
     fn edit_message_checklist(
         &self,
         business_connection_id: BusinessConnectionId,
-        chat_id: ChatId,
+        chat_id: Recipient,
         message_id: MessageId,
         checklist: InputChecklist,
     ) -> ErasedRequest<'a, EditMessageChecklist, Self::Err>;
@@ -569,7 +597,7 @@ trait ErasableRequester<'a> {
     fn send_checklist(
         &self,
         business_connection_id: BusinessConnectionId,
-        chat_id: ChatId,
+        chat_id: Recipient,
         checklist: InputChecklist,
     ) -> ErasedRequest<'a, SendChecklist, Self::Err>;
 
@@ -988,13 +1016,11 @@ trait ErasableRequester<'a> {
         &self,
         chat_id: Recipient,
         message_id: MessageId,
-        text: String,
     ) -> ErasedRequest<'a, EditMessageText, Self::Err>;
 
     fn edit_message_text_inline(
         &self,
         inline_message_id: String,
-        text: String,
     ) -> ErasedRequest<'a, EditMessageTextInline, Self::Err>;
 
     fn edit_message_caption(
@@ -1368,7 +1394,7 @@ trait ErasableRequester<'a> {
 
     fn send_game(
         &self,
-        chat_id: ChatId,
+        chat_id: Recipient,
         game_short_name: String,
     ) -> ErasedRequest<'a, SendGame, Self::Err>;
 
@@ -1436,13 +1462,46 @@ where
         Requester::send_message(self, chat_id, text).erase()
     }
 
+    fn send_rich_message(
+        &self,
+        chat_id: Recipient,
+        rich_message: InputRichMessage,
+    ) -> ErasedRequest<'a, SendRichMessage, Self::Err> {
+        Requester::send_rich_message(self, chat_id, rich_message).erase()
+    }
+
+    fn send_rich_message_draft(
+        &self,
+        chat_id: ChatId,
+        draft_id: DraftId,
+        rich_message: InputRichMessage,
+    ) -> ErasedRequest<'a, SendRichMessageDraft, Self::Err> {
+        Requester::send_rich_message_draft(self, chat_id, draft_id, rich_message).erase()
+    }
+
+    fn answer_chat_join_request_query(
+        &self,
+        chat_join_request_query_id: ChatJoinRequestQueryId,
+        result: ChatJoinRequestQueryResult,
+    ) -> ErasedRequest<'a, AnswerChatJoinRequestQuery, Self::Err> {
+        Requester::answer_chat_join_request_query(self, chat_join_request_query_id, result).erase()
+    }
+
+    fn send_chat_join_request_web_app(
+        &self,
+        chat_join_request_query_id: ChatJoinRequestQueryId,
+        web_app_url: Url,
+    ) -> ErasedRequest<'a, SendChatJoinRequestWebApp, Self::Err> {
+        Requester::send_chat_join_request_web_app(self, chat_join_request_query_id, web_app_url)
+            .erase()
+    }
+
     fn send_message_draft(
         &self,
         chat_id: ChatId,
         draft_id: DraftId,
-        text: String,
     ) -> ErasedRequest<'a, SendMessageDraft, Self::Err> {
-        Requester::send_message_draft(self, chat_id, draft_id, text).erase()
+        Requester::send_message_draft(self, chat_id, draft_id).erase()
     }
 
     fn forward_message(
@@ -1611,7 +1670,7 @@ where
     fn edit_message_checklist(
         &self,
         business_connection_id: BusinessConnectionId,
-        chat_id: ChatId,
+        chat_id: Recipient,
         message_id: MessageId,
         checklist: InputChecklist,
     ) -> ErasedRequest<'a, EditMessageChecklist, Self::Err> {
@@ -1657,7 +1716,7 @@ where
     fn send_checklist(
         &self,
         business_connection_id: BusinessConnectionId,
-        chat_id: ChatId,
+        chat_id: Recipient,
         checklist: InputChecklist,
     ) -> ErasedRequest<'a, SendChecklist, Self::Err> {
         Requester::send_checklist(self, business_connection_id, chat_id, checklist).erase()
@@ -2250,17 +2309,15 @@ where
         &self,
         chat_id: Recipient,
         message_id: MessageId,
-        text: String,
     ) -> ErasedRequest<'a, EditMessageText, Self::Err> {
-        Requester::edit_message_text(self, chat_id, message_id, text).erase()
+        Requester::edit_message_text(self, chat_id, message_id).erase()
     }
 
     fn edit_message_text_inline(
         &self,
         inline_message_id: String,
-        text: String,
     ) -> ErasedRequest<'a, EditMessageTextInline, Self::Err> {
-        Requester::edit_message_text_inline(self, inline_message_id, text).erase()
+        Requester::edit_message_text_inline(self, inline_message_id).erase()
     }
 
     fn edit_message_caption(
@@ -2797,7 +2854,7 @@ where
 
     fn send_game(
         &self,
-        chat_id: ChatId,
+        chat_id: Recipient,
         game_short_name: String,
     ) -> ErasedRequest<'a, SendGame, Self::Err> {
         Requester::send_game(self, chat_id, game_short_name).erase()
