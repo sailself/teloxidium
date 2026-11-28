@@ -2,7 +2,10 @@
 
 use serde::Serialize;
 
-use crate::types::{BusinessConnectionId, InlineKeyboardMarkup, MessageEntity, ParseMode, True};
+use crate::types::{
+    BusinessConnectionId, InlineKeyboardMarkup, InputRichMessage, LinkPreviewOptions,
+    MessageEntity, ParseMode, True,
+};
 
 impl_payload! {
     /// Use this method to edit text and [games] messages. On success, _True_ is returned. Note that business messages that were not sent by the bot and do not contain an inline keyboard can only be edited within **48 hours** from the time they were sent.
@@ -15,10 +18,10 @@ impl_payload! {
         required {
             /// Identifier of the inline message
             pub inline_message_id: String [into],
-            /// New text of the message, 1-4096 characters after entities parsing
-            pub text: String [into],
         }
         optional {
+            /// New text of the message, 1-4096 characters after entity parsing; required if rich\_message isn't specified
+            pub text: String [into],
             /// Unique identifier of the business connection on behalf of which the message to be edited was sent
             pub business_connection_id: BusinessConnectionId,
             /// Mode for parsing entities in the message text. See [formatting options] for more details.
@@ -29,6 +32,10 @@ impl_payload! {
             pub entities: Vec<MessageEntity> [collect],
             /// Disables link previews for links in this message
             pub disable_web_page_preview: bool,
+            /// Link preview generation options for the message
+            pub link_preview_options: LinkPreviewOptions,
+            /// New rich content of the message; required if text isn't specified
+            pub rich_message: InputRichMessage,
             /// A JSON-serialized object for an [inline keyboard].
             ///
             /// [inline keyboard]: https://core.telegram.org/bots#inline-keyboards-and-on-the-fly-updating

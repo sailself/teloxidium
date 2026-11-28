@@ -479,13 +479,44 @@ macro_rules! requester_forward {
             $body!(send_message this (chat_id: C, text: T))
         }
     };
+    (@method send_rich_message $body:ident $ty:ident) => {
+        type SendRichMessage = $ty![SendRichMessage];
+
+        fn send_rich_message<C>(&self, chat_id: C, rich_message: InputRichMessage) -> Self::SendRichMessage where C: Into<Recipient> {
+            let this = self;
+            $body!(send_rich_message this (chat_id: C, rich_message: InputRichMessage))
+        }
+    };
+    (@method send_rich_message_draft $body:ident $ty:ident) => {
+        type SendRichMessageDraft = $ty![SendRichMessageDraft];
+
+        fn send_rich_message_draft<C>(&self, chat_id: C, draft_id: DraftId, rich_message: InputRichMessage) -> Self::SendRichMessageDraft where C: Into<ChatId> {
+            let this = self;
+            $body!(send_rich_message_draft this (chat_id: C, draft_id: DraftId, rich_message: InputRichMessage))
+        }
+    };
+    (@method answer_chat_join_request_query $body:ident $ty:ident) => {
+        type AnswerChatJoinRequestQuery = $ty![AnswerChatJoinRequestQuery];
+
+        fn answer_chat_join_request_query(&self, chat_join_request_query_id: ChatJoinRequestQueryId, result: ChatJoinRequestQueryResult) -> Self::AnswerChatJoinRequestQuery {
+            let this = self;
+            $body!(answer_chat_join_request_query this (chat_join_request_query_id: ChatJoinRequestQueryId, result: ChatJoinRequestQueryResult))
+        }
+    };
+    (@method send_chat_join_request_web_app $body:ident $ty:ident) => {
+        type SendChatJoinRequestWebApp = $ty![SendChatJoinRequestWebApp];
+
+        fn send_chat_join_request_web_app(&self, chat_join_request_query_id: ChatJoinRequestQueryId, web_app_url: Url) -> Self::SendChatJoinRequestWebApp {
+            let this = self;
+            $body!(send_chat_join_request_web_app this (chat_join_request_query_id: ChatJoinRequestQueryId, web_app_url: Url))
+        }
+    };
     (@method send_message_draft $body:ident $ty:ident) => {
         type SendMessageDraft = $ty![SendMessageDraft];
 
-        fn send_message_draft<C, T>(&self, chat_id: C, draft_id: DraftId, text: T) -> Self::SendMessageDraft where C: Into<ChatId>,
-        T: Into<String> {
+        fn send_message_draft<C>(&self, chat_id: C, draft_id: DraftId) -> Self::SendMessageDraft where C: Into<ChatId> {
             let this = self;
-            $body!(send_message_draft this (chat_id: C, draft_id: DraftId, text: T))
+            $body!(send_message_draft this (chat_id: C, draft_id: DraftId))
         }
     };
     (@method forward_message $body:ident $ty:ident) => {
@@ -651,7 +682,7 @@ macro_rules! requester_forward {
     (@method edit_message_checklist $body:ident $ty:ident) => {
         type EditMessageChecklist = $ty![EditMessageChecklist];
 
-        fn edit_message_checklist<C>(&self, business_connection_id: BusinessConnectionId, chat_id: C, message_id: MessageId, checklist: InputChecklist) -> Self::EditMessageChecklist where C: Into<ChatId> {
+        fn edit_message_checklist<C>(&self, business_connection_id: BusinessConnectionId, chat_id: C, message_id: MessageId, checklist: InputChecklist) -> Self::EditMessageChecklist where C: Into<Recipient> {
             let this = self;
             $body!(edit_message_checklist this (business_connection_id: BusinessConnectionId, chat_id: C, message_id: MessageId, checklist: InputChecklist))
         }
@@ -689,7 +720,7 @@ macro_rules! requester_forward {
     (@method send_checklist $body:ident $ty:ident) => {
         type SendChecklist = $ty![SendChecklist];
 
-        fn send_checklist<C>(&self, business_connection_id: BusinessConnectionId, chat_id: C, checklist: InputChecklist) -> Self::SendChecklist where C: Into<ChatId> {
+        fn send_checklist<C>(&self, business_connection_id: BusinessConnectionId, chat_id: C, checklist: InputChecklist) -> Self::SendChecklist where C: Into<Recipient> {
             let this = self;
             $body!(send_checklist this (business_connection_id: BusinessConnectionId, chat_id: C, checklist: InputChecklist))
         }
@@ -1371,19 +1402,17 @@ macro_rules! requester_forward {
     (@method edit_message_text $body:ident $ty:ident) => {
         type EditMessageText = $ty![EditMessageText];
 
-        fn edit_message_text<C, T>(&self, chat_id: C, message_id: MessageId, text: T) -> Self::EditMessageText where C: Into<Recipient>,
-        T: Into<String> {
+        fn edit_message_text<C>(&self, chat_id: C, message_id: MessageId) -> Self::EditMessageText where C: Into<Recipient> {
             let this = self;
-            $body!(edit_message_text this (chat_id: C, message_id: MessageId, text: T))
+            $body!(edit_message_text this (chat_id: C, message_id: MessageId))
         }
     };
     (@method edit_message_text_inline $body:ident $ty:ident) => {
         type EditMessageTextInline = $ty![EditMessageTextInline];
 
-        fn edit_message_text_inline<I, T>(&self, inline_message_id: I, text: T) -> Self::EditMessageTextInline where I: Into<String>,
-        T: Into<String> {
+        fn edit_message_text_inline<I>(&self, inline_message_id: I) -> Self::EditMessageTextInline where I: Into<String> {
             let this = self;
-            $body!(edit_message_text_inline this (inline_message_id: I, text: T))
+            $body!(edit_message_text_inline this (inline_message_id: I))
         }
     };
     (@method edit_message_caption $body:ident $ty:ident) => {
@@ -1932,7 +1961,7 @@ macro_rules! requester_forward {
     (@method send_game $body:ident $ty:ident) => {
         type SendGame = $ty![SendGame];
 
-        fn send_game<C, G>(&self, chat_id: C, game_short_name: G) -> Self::SendGame where C: Into<ChatId>,
+        fn send_game<C, G>(&self, chat_id: C, game_short_name: G) -> Self::SendGame where C: Into<Recipient>,
         G: Into<String> {
             let this = self;
             $body!(send_game this (chat_id: C, game_short_name: G))

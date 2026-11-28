@@ -190,18 +190,53 @@ pub trait Requester {
         C: Into<Recipient>,
         T: Into<String>;
 
-    type SendMessageDraft: Request<Payload = SendMessageDraft, Err = Self::Err>;
+    type SendRichMessage: Request<Payload = SendRichMessage, Err = Self::Err>;
 
-    /// For Telegram documentation see [`SendMessageDraft`].
-    fn send_message_draft<C, T>(
+    /// For Telegram documentation see [`SendRichMessage`].
+    fn send_rich_message<C>(
+        &self,
+        chat_id: C,
+        rich_message: InputRichMessage,
+    ) -> Self::SendRichMessage
+    where
+        C: Into<Recipient>;
+
+    type SendRichMessageDraft: Request<Payload = SendRichMessageDraft, Err = Self::Err>;
+
+    /// For Telegram documentation see [`SendRichMessageDraft`].
+    fn send_rich_message_draft<C>(
         &self,
         chat_id: C,
         draft_id: DraftId,
-        text: T,
-    ) -> Self::SendMessageDraft
+        rich_message: InputRichMessage,
+    ) -> Self::SendRichMessageDraft
     where
-        C: Into<ChatId>,
-        T: Into<String>;
+        C: Into<ChatId>;
+
+    type AnswerChatJoinRequestQuery: Request<Payload = AnswerChatJoinRequestQuery, Err = Self::Err>;
+
+    /// For Telegram documentation see [`AnswerChatJoinRequestQuery`].
+    fn answer_chat_join_request_query(
+        &self,
+        chat_join_request_query_id: ChatJoinRequestQueryId,
+        result: ChatJoinRequestQueryResult,
+    ) -> Self::AnswerChatJoinRequestQuery;
+
+    type SendChatJoinRequestWebApp: Request<Payload = SendChatJoinRequestWebApp, Err = Self::Err>;
+
+    /// For Telegram documentation see [`SendChatJoinRequestWebApp`].
+    fn send_chat_join_request_web_app(
+        &self,
+        chat_join_request_query_id: ChatJoinRequestQueryId,
+        web_app_url: Url,
+    ) -> Self::SendChatJoinRequestWebApp;
+
+    type SendMessageDraft: Request<Payload = SendMessageDraft, Err = Self::Err>;
+
+    /// For Telegram documentation see [`SendMessageDraft`].
+    fn send_message_draft<C>(&self, chat_id: C, draft_id: DraftId) -> Self::SendMessageDraft
+    where
+        C: Into<ChatId>;
 
     type ForwardMessage: Request<Payload = ForwardMessage, Err = Self::Err>;
 
@@ -404,7 +439,7 @@ pub trait Requester {
         checklist: InputChecklist,
     ) -> Self::EditMessageChecklist
     where
-        C: Into<ChatId>;
+        C: Into<Recipient>;
 
     type SendVenue: Request<Payload = SendVenue, Err = Self::Err>;
 
@@ -455,7 +490,7 @@ pub trait Requester {
         checklist: InputChecklist,
     ) -> Self::SendChecklist
     where
-        C: Into<ChatId>;
+        C: Into<Recipient>;
 
     type SendDice: Request<Payload = SendDice, Err = Self::Err>;
 
@@ -1125,27 +1160,16 @@ pub trait Requester {
     type EditMessageText: Request<Payload = EditMessageText, Err = Self::Err>;
 
     /// For Telegram documentation see [`EditMessageText`].
-    fn edit_message_text<C, T>(
-        &self,
-        chat_id: C,
-        message_id: MessageId,
-        text: T,
-    ) -> Self::EditMessageText
+    fn edit_message_text<C>(&self, chat_id: C, message_id: MessageId) -> Self::EditMessageText
     where
-        C: Into<Recipient>,
-        T: Into<String>;
+        C: Into<Recipient>;
 
     type EditMessageTextInline: Request<Payload = EditMessageTextInline, Err = Self::Err>;
 
     /// For Telegram documentation see [`EditMessageTextInline`].
-    fn edit_message_text_inline<I, T>(
-        &self,
-        inline_message_id: I,
-        text: T,
-    ) -> Self::EditMessageTextInline
+    fn edit_message_text_inline<I>(&self, inline_message_id: I) -> Self::EditMessageTextInline
     where
-        I: Into<String>,
-        T: Into<String>;
+        I: Into<String>;
 
     type EditMessageCaption: Request<Payload = EditMessageCaption, Err = Self::Err>;
 
@@ -1791,7 +1815,7 @@ pub trait Requester {
     /// For Telegram documentation see [`SendGame`].
     fn send_game<C, G>(&self, chat_id: C, game_short_name: G) -> Self::SendGame
     where
-        C: Into<ChatId>,
+        C: Into<Recipient>,
         G: Into<String>;
 
     type SetGameScore: Request<Payload = SetGameScore, Err = Self::Err>;
@@ -1853,6 +1877,10 @@ macro_rules! forward_all {
             copy_message,
             copy_messages,
             send_message,
+            send_rich_message,
+            send_rich_message_draft,
+            answer_chat_join_request_query,
+            send_chat_join_request_web_app,
             send_message_draft,
             send_photo,
             send_live_photo,

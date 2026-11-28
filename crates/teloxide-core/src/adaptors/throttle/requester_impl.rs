@@ -42,7 +42,7 @@ where
     B::Err: AsResponseParameters,
 
     B::SendMessage: Clone + Send + Sync + 'static,
-    B::SendMessageDraft: Clone + Send + Sync + 'static,
+    B::SendRichMessage: Clone + Send + Sync + 'static,
     B::ForwardMessage: Clone + Send + Sync + 'static,
     B::ForwardMessages: Clone + Send + Sync + 'static,
     B::CopyMessage: Clone + Send + Sync + 'static,
@@ -93,6 +93,7 @@ where
     }
 
     requester_forward! {
+        send_rich_message,
         forward_message,
         forward_messages,
         copy_message,
@@ -215,6 +216,9 @@ where
         // Streaming drafts are temporary 30-second previews; keep them unthrottled
         // so live generation updates are not stalled behind the per-chat message queue.
         send_message_draft,
+        send_rich_message_draft,
+        answer_chat_join_request_query,
+        send_chat_join_request_web_app,
         edit_message_text,
         edit_message_text_inline,
         edit_message_caption,
@@ -300,9 +304,9 @@ download_forward! {
 mod tests {
     use crate::{
         adaptors::{throttle::Limits, Throttle},
-        payloads::SendMessageSetters,
+        payloads::{SendMessageDraftSetters, SendMessageSetters},
         requests::{HasPayload, Requester},
-        types::{ChatId, DraftId, EphemeralMessageParameters, InputFile, UserId},
+        types::{ChatId, DraftId, EphemeralMessageParameters, InputFile, InputRichMessage, UserId},
         Bot,
     };
 
@@ -327,7 +331,7 @@ mod tests {
         let (bot, _worker) = Throttle::new(Bot::new("test-token"), Limits::default());
         let chat = ChatId(987654);
         let request: crate::requests::JsonRequest<crate::payloads::SendMessageDraft> =
-            bot.send_message_draft(chat, DraftId(7), "Streaming...");
+            bot.send_message_draft(chat, DraftId(7)).text("Streaming...");
         assert_eq!(request.payload_ref().chat_id, chat);
     }
 
@@ -341,5 +345,17 @@ mod tests {
             InputFile::file_id("p".into()),
         );
         assert_eq!((request.chat_id)(request.payload_ref()), Some((&chat).into()));
+    }
+
+    #[test]
+    fn send_rich_message_uses_chat_id_hash_and_draft_is_unthrottled() {
+        let (bot, _worker) = Throttle::new(Bot::new("test-token"), Limits::default());
+        let chat = ChatId(-10077);
+        let rich = bot.send_rich_message(chat, InputRichMessage::markdown("Hi"));
+        assert_eq!((rich.chat_id)(rich.payload_ref()), Some((&chat).into()));
+
+        let draft: crate::requests::JsonRequest<crate::payloads::SendRichMessageDraft> =
+            bot.send_rich_message_draft(ChatId(42), DraftId(3), InputRichMessage::markdown("..."));
+        assert_eq!(draft.payload_ref().chat_id, ChatId(42));
     }
 }

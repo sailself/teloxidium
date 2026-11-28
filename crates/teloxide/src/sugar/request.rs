@@ -92,6 +92,7 @@ impl_request_reply_ext! {
     (SendLocation, SendLocationSetters),
     (CopyMessage, CopyMessageSetters),
     (SendMessage, SendMessageSetters),
+    (SendRichMessage, SendRichMessageSetters),
     (SendSticker, SendStickerSetters),
     (SendMediaGroup, SendMediaGroupSetters),
     (SendAnimation, SendAnimationSetters),
@@ -106,7 +107,8 @@ impl_request_reply_ext! {
 
 impl_request_link_preview_ext! {
     (SendMessage, SendMessageSetters),
-    (EditMessageText, EditMessageTextSetters)
+    (EditMessageText, EditMessageTextSetters),
+    (EditMessageTextInline, EditMessageTextInlineSetters)
 }
 
 #[cfg(test)]
@@ -214,6 +216,19 @@ mod tests {
             .send_live_photo(ChatId(1234), lp.clone(), photo.clone())
             .reply_parameters(ReplyParameters::new(MessageId(99)));
         let sugar = bot.send_live_photo(ChatId(1234), lp, photo).reply_to(MessageId(99));
+
+        assert_eq!(real.deref().reply_parameters, sugar.deref().reply_parameters);
+    }
+
+    #[test]
+    fn test_reply_to_send_rich_message() {
+        let bot = Bot::new("TOKEN");
+        let rich = InputRichMessage::markdown("Hello");
+
+        let real = bot
+            .send_rich_message(ChatId(1234), rich.clone())
+            .reply_parameters(ReplyParameters::new(MessageId(77)));
+        let sugar = bot.send_rich_message(ChatId(1234), rich).reply_to(MessageId(77));
 
         assert_eq!(real.deref().reply_parameters, sugar.deref().reply_parameters);
     }

@@ -6,9 +6,10 @@ use crate::{
     requests::{JsonRequest, MultipartRequest},
     types::{
         AcceptedGiftTypes, BotCommand, BusinessConnectionId, CallbackQueryId, ChatId,
-        ChatPermissions, CustomEmojiId, DraftId, EphemeralMessageId, FileId, GiftId, GuestQueryId,
-        InlineQueryId, InlineQueryResult, InputChecklist, InputFile, InputMedia, InputPaidMedia,
-        InputPollOption, InputProfilePhoto, InputSticker, InputStoryContent, KeyboardButton,
+        ChatJoinRequestQueryId, ChatJoinRequestQueryResult, ChatPermissions, CustomEmojiId,
+        DraftId, EphemeralMessageId, FileId, GiftId, GuestQueryId, InlineQueryId,
+        InlineQueryResult, InputChecklist, InputFile, InputMedia, InputPaidMedia, InputPollOption,
+        InputProfilePhoto, InputRichMessage, InputSticker, InputStoryContent, KeyboardButton,
         LabeledPrice, MessageId, OwnedGiftId, PreCheckoutQueryId, Recipient, Seconds,
         ShippingQueryId, StickerFormat, StoryId, TelegramTransactionId, ThreadId, UserId,
     },
@@ -58,21 +59,74 @@ impl Requester for Bot {
         Self::SendMessage::new(self.clone(), payloads::SendMessage::new(chat_id, text))
     }
 
-    type SendMessageDraft = JsonRequest<payloads::SendMessageDraft>;
+    type SendRichMessage = JsonRequest<payloads::SendRichMessage>;
 
-    fn send_message_draft<C, T>(
+    fn send_rich_message<C>(
+        &self,
+        chat_id: C,
+        rich_message: InputRichMessage,
+    ) -> Self::SendRichMessage
+    where
+        C: Into<Recipient>,
+    {
+        Self::SendRichMessage::new(
+            self.clone(),
+            payloads::SendRichMessage::new(chat_id, rich_message),
+        )
+    }
+
+    type SendRichMessageDraft = JsonRequest<payloads::SendRichMessageDraft>;
+
+    fn send_rich_message_draft<C>(
         &self,
         chat_id: C,
         draft_id: DraftId,
-        text: T,
-    ) -> Self::SendMessageDraft
+        rich_message: InputRichMessage,
+    ) -> Self::SendRichMessageDraft
     where
         C: Into<ChatId>,
-        T: Into<String>,
+    {
+        Self::SendRichMessageDraft::new(
+            self.clone(),
+            payloads::SendRichMessageDraft::new(chat_id, draft_id, rich_message),
+        )
+    }
+
+    type AnswerChatJoinRequestQuery = JsonRequest<payloads::AnswerChatJoinRequestQuery>;
+
+    fn answer_chat_join_request_query(
+        &self,
+        chat_join_request_query_id: ChatJoinRequestQueryId,
+        result: ChatJoinRequestQueryResult,
+    ) -> Self::AnswerChatJoinRequestQuery {
+        Self::AnswerChatJoinRequestQuery::new(
+            self.clone(),
+            payloads::AnswerChatJoinRequestQuery::new(chat_join_request_query_id, result),
+        )
+    }
+
+    type SendChatJoinRequestWebApp = JsonRequest<payloads::SendChatJoinRequestWebApp>;
+
+    fn send_chat_join_request_web_app(
+        &self,
+        chat_join_request_query_id: ChatJoinRequestQueryId,
+        web_app_url: Url,
+    ) -> Self::SendChatJoinRequestWebApp {
+        Self::SendChatJoinRequestWebApp::new(
+            self.clone(),
+            payloads::SendChatJoinRequestWebApp::new(chat_join_request_query_id, web_app_url),
+        )
+    }
+
+    type SendMessageDraft = JsonRequest<payloads::SendMessageDraft>;
+
+    fn send_message_draft<C>(&self, chat_id: C, draft_id: DraftId) -> Self::SendMessageDraft
+    where
+        C: Into<ChatId>,
     {
         Self::SendMessageDraft::new(
             self.clone(),
-            payloads::SendMessageDraft::new(chat_id, draft_id, text),
+            payloads::SendMessageDraft::new(chat_id, draft_id),
         )
     }
 
@@ -303,7 +357,7 @@ impl Requester for Bot {
         checklist: InputChecklist,
     ) -> Self::EditMessageChecklist
     where
-        C: Into<ChatId>,
+        C: Into<Recipient>,
     {
         Self::EditMessageChecklist::new(
             self.clone(),
@@ -371,7 +425,7 @@ impl Requester for Bot {
         checklist: InputChecklist,
     ) -> Self::SendChecklist
     where
-        C: Into<ChatId>,
+        C: Into<Recipient>,
     {
         Self::SendChecklist::new(
             self.clone(),
@@ -1274,36 +1328,25 @@ impl Requester for Bot {
 
     type EditMessageText = JsonRequest<payloads::EditMessageText>;
 
-    fn edit_message_text<C, T>(
-        &self,
-        chat_id: C,
-        message_id: MessageId,
-        text: T,
-    ) -> Self::EditMessageText
+    fn edit_message_text<C>(&self, chat_id: C, message_id: MessageId) -> Self::EditMessageText
     where
         C: Into<Recipient>,
-        T: Into<String>,
     {
         Self::EditMessageText::new(
             self.clone(),
-            payloads::EditMessageText::new(chat_id, message_id, text),
+            payloads::EditMessageText::new(chat_id, message_id),
         )
     }
 
     type EditMessageTextInline = JsonRequest<payloads::EditMessageTextInline>;
 
-    fn edit_message_text_inline<I, T>(
-        &self,
-        inline_message_id: I,
-        text: T,
-    ) -> Self::EditMessageTextInline
+    fn edit_message_text_inline<I>(&self, inline_message_id: I) -> Self::EditMessageTextInline
     where
         I: Into<String>,
-        T: Into<String>,
     {
         Self::EditMessageTextInline::new(
             self.clone(),
-            payloads::EditMessageTextInline::new(inline_message_id, text),
+            payloads::EditMessageTextInline::new(inline_message_id),
         )
     }
 
@@ -2189,7 +2232,7 @@ impl Requester for Bot {
 
     fn send_game<C, G>(&self, chat_id: C, game_short_name: G) -> Self::SendGame
     where
-        C: Into<ChatId>,
+        C: Into<Recipient>,
         G: Into<String>,
     {
         Self::SendGame::new(self.clone(), payloads::SendGame::new(chat_id, game_short_name))
@@ -2329,7 +2372,8 @@ mod tests {
         let bot = Bot::new("test-token");
 
         let draft = bot
-            .send_message_draft(ChatId(100), DraftId(42), "Partial text")
+            .send_message_draft(ChatId(100), DraftId(42))
+            .text("Partial text")
             .message_thread_id(ThreadId(MessageId(7)))
             .parse_mode(ParseMode::Html);
         assert_eq!(
@@ -2802,7 +2846,7 @@ mod tests {
             json!({ "chat_id": -1001, "message_id": 9, "user_id": 11 })
         );
 
-        let empty_draft = bot.send_message_draft(ChatId(42), DraftId(1), "");
+        let empty_draft = bot.send_message_draft(ChatId(42), DraftId(1)).text("");
         assert_eq!(
             serde_json::to_value(empty_draft.payload_ref()).unwrap(),
             json!({ "chat_id": 42, "draft_id": 1, "text": "" })
@@ -3397,5 +3441,130 @@ mod tests {
             let attach = sticker["sticker"].as_str().unwrap().strip_prefix("attach://").unwrap();
             assert_eq!(parts.get(attach), Some(&sticker_bytes));
         }
+    }
+
+    #[test]
+    fn bot_api_10_1_payload_serialization() {
+        use crate::{
+            payloads::{
+                EditMessageTextInlineSetters, EditMessageTextSetters, SendRichMessageSetters,
+            },
+            requests::HasPayload,
+            types::{
+                ChatJoinRequestQueryId, ChatJoinRequestQueryResult, InputChecklist,
+                InputRichMessage, ThreadId,
+            },
+        };
+
+        let bot = Bot::new("test-token");
+
+        let rich = bot
+            .send_rich_message(
+                "@mychannel".to_owned(),
+                InputRichMessage::markdown("**Hello**").is_rtl(true),
+            )
+            .message_thread_id(ThreadId(MessageId(7)))
+            .disable_notification(true);
+        assert_eq!(
+            serde_json::to_value(rich.payload_ref()).unwrap(),
+            json!({
+                "chat_id": "@mychannel",
+                "message_thread_id": 7,
+                "rich_message": { "markdown": "**Hello**", "is_rtl": true },
+                "disable_notification": true
+            })
+        );
+
+        let rich_draft = bot.send_rich_message_draft(
+            ChatId(42),
+            DraftId(3),
+            InputRichMessage::html("<i>Loading...</i>").skip_entity_detection(true),
+        );
+        assert_eq!(
+            serde_json::to_value(rich_draft.payload_ref()).unwrap(),
+            json!({
+                "chat_id": 42,
+                "draft_id": 3,
+                "rich_message": { "html": "<i>Loading...</i>", "skip_entity_detection": true }
+            })
+        );
+
+        let edit_rich = bot
+            .edit_message_text(ChatId(42), MessageId(10))
+            .rich_message(InputRichMessage::markdown("Updated"));
+        assert_eq!(
+            serde_json::to_value(edit_rich.payload_ref()).unwrap(),
+            json!({
+                "chat_id": 42,
+                "message_id": 10,
+                "rich_message": { "markdown": "Updated" }
+            })
+        );
+
+        let edit_inline = bot.edit_message_text_inline("inline-1").text("New text");
+        assert_eq!(
+            serde_json::to_value(edit_inline.payload_ref()).unwrap(),
+            json!({ "inline_message_id": "inline-1", "text": "New text" })
+        );
+
+        let omitted_text_draft = bot.send_message_draft(ChatId(42), DraftId(2));
+        assert_eq!(
+            serde_json::to_value(omitted_text_draft.payload_ref()).unwrap(),
+            json!({ "chat_id": 42, "draft_id": 2 })
+        );
+
+        let answer_jrq = bot.answer_chat_join_request_query(
+            ChatJoinRequestQueryId("jrq-1".to_owned()),
+            ChatJoinRequestQueryResult::Approve,
+        );
+        assert_eq!(
+            serde_json::to_value(answer_jrq.payload_ref()).unwrap(),
+            json!({ "chat_join_request_query_id": "jrq-1", "result": "approve" })
+        );
+
+        let web_app_jrq = bot.send_chat_join_request_web_app(
+            ChatJoinRequestQueryId("jrq-2".to_owned()),
+            "https://example.org/guard".parse().unwrap(),
+        );
+        assert_eq!(
+            serde_json::to_value(web_app_jrq.payload_ref()).unwrap(),
+            json!({
+                "chat_join_request_query_id": "jrq-2",
+                "web_app_url": "https://example.org/guard"
+            })
+        );
+
+        let game = bot.send_game("@game_room".to_owned(), "tetris");
+        assert_eq!(
+            serde_json::to_value(game.payload_ref()).unwrap(),
+            json!({ "chat_id": "@game_room", "game_short_name": "tetris" })
+        );
+
+        let make_checklist = || InputChecklist {
+            title: "Todo".to_owned(),
+            parse_mode: None,
+            title_entities: None,
+            tasks: vec![],
+            others_can_add_tasks: false,
+            others_can_mark_tasks_as_done: false,
+        };
+
+        let checklist = bot.send_checklist(
+            BusinessConnectionId("bc-1".to_owned()),
+            "@biz_room".to_owned(),
+            make_checklist(),
+        );
+        assert_eq!(serde_json::to_value(checklist.payload_ref()).unwrap()["chat_id"], "@biz_room");
+
+        let edit_checklist = bot.edit_message_checklist(
+            BusinessConnectionId("bc-1".to_owned()),
+            "@biz_room".to_owned(),
+            MessageId(5),
+            make_checklist(),
+        );
+        assert_eq!(
+            serde_json::to_value(edit_checklist.payload_ref()).unwrap()["chat_id"],
+            "@biz_room"
+        );
     }
 }

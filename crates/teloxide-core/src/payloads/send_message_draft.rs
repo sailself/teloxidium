@@ -13,12 +13,12 @@ impl_payload! {
             pub chat_id: ChatId [into],
             /// Unique identifier of the message draft; must be non-zero. Changes to drafts with the same identifier are animated
             pub draft_id: DraftId,
-            /// Text of the message to be sent, 0-4096 characters after entities parsing. Pass an empty text to show a "Thinking..." placeholder
-            pub text: String [into],
         }
         optional {
             /// Unique identifier for the target message thread
             pub message_thread_id: ThreadId,
+            /// Text of the message to be sent, 0-4096 characters after entities parsing. Pass an empty text to show a "Thinking..." placeholder
+            pub text: String [into],
             /// Mode for parsing entities in the message text. See [formatting options] for more details.
             ///
             /// [formatting options]: https://core.telegram.org/bots/api#formatting-options

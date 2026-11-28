@@ -3,9 +3,9 @@ use serde::{Deserialize, Serialize};
 
 use crate::types::{
     Animation, Audio, Document, InputFile, InputMediaAnimation, InputMediaAudio,
-    InputMediaDocument, InputMediaLivePhoto, InputMediaLocation, InputMediaPhoto,
-    InputMediaSticker, InputMediaVenue, InputMediaVideo, LivePhoto, Location, PhotoSize, Sticker,
-    Venue, Video,
+    InputMediaDocument, InputMediaLink, InputMediaLivePhoto, InputMediaLocation, InputMediaPhoto,
+    InputMediaSticker, InputMediaVenue, InputMediaVideo, Link, LivePhoto, Location, PhotoSize,
+    Sticker, Venue, Video,
 };
 
 /// Describes media attached to a poll, poll option, or quiz explanation.
@@ -25,6 +25,9 @@ pub struct PollMedia {
     /// Media is a general file, information about the file; currently, can't be
     /// received in a poll option.
     pub document: Option<Document>,
+
+    /// The HTTP link attached to the poll option.
+    pub link: Option<Link>,
 
     /// Media is a live photo, information about the live photo.
     pub live_photo: Option<LivePhoto>,
@@ -104,6 +107,7 @@ impl InputPollMedia {
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum InputPollOptionMedia {
     Animation(InputMediaAnimation),
+    Link(InputMediaLink),
     LivePhoto(InputMediaLivePhoto),
     Location(InputMediaLocation),
     Photo(InputMediaPhoto),
@@ -121,7 +125,7 @@ impl InputPollOptionMedia {
             Self::Photo(m) => [Some(&m.media), None, None],
             Self::Sticker(m) => [Some(&m.media), None, None],
             Self::Video(m) => [Some(&m.media), m.thumbnail.as_ref(), m.cover.as_ref()],
-            Self::Location(_) | Self::Venue(_) => [None, None, None],
+            Self::Link(_) | Self::Location(_) | Self::Venue(_) => [None, None, None],
         };
 
         slots.into_iter().flatten()
@@ -135,7 +139,7 @@ impl InputPollOptionMedia {
             Self::Photo(m) => [Some(&mut m.media), None, None],
             Self::Sticker(m) => [Some(&mut m.media), None, None],
             Self::Video(m) => [Some(&mut m.media), m.thumbnail.as_mut(), m.cover.as_mut()],
-            Self::Location(_) | Self::Venue(_) => [None, None, None],
+            Self::Link(_) | Self::Location(_) | Self::Venue(_) => [None, None, None],
         };
 
         slots.into_iter().flatten()
@@ -176,5 +180,15 @@ mod tests {
         );
         assert_eq!(venue.files().count(), 0);
         assert_eq!(serde_json::to_value(&venue).unwrap()["type"], "venue");
+
+        let mut link = InputPollOptionMedia::from(InputMediaLink::new(
+            "https://example.org/".parse().unwrap(),
+        ));
+        assert_eq!(link.files().count(), 0);
+        assert_eq!(link.files_mut().count(), 0);
+        assert_eq!(
+            serde_json::to_value(&link).unwrap(),
+            serde_json::json!({"type": "link", "url": "https://example.org/"})
+        );
     }
 }

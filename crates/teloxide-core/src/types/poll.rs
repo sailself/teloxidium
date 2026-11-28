@@ -479,9 +479,10 @@ mod tests {
         assert!(poll.media.as_ref().and_then(|m| m.live_photo.as_ref()).is_some());
         assert!(poll.explanation_media.as_ref().and_then(|m| m.photo.as_ref()).is_some());
         assert!(poll.options[0].media.as_ref().and_then(|m| m.location.as_ref()).is_some());
-        // Unknown Bot API 10.1+ field ("link") deserializes cleanly into empty
-        // PollMedia.
-        assert_eq!(poll.options[1].media.as_deref(), Some(&PollMedia::default()));
+        assert_eq!(
+            poll.options[1].media.as_ref().and_then(|m| m.link.as_ref()).map(|l| l.url.as_str()),
+            Some("https://example.com/")
+        );
 
         let roundtrip: Poll = serde_json::from_str(&serde_json::to_string(&poll).unwrap()).unwrap();
         assert_eq!(poll, roundtrip);

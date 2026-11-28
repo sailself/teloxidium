@@ -6,6 +6,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## unreleased
 
+## 0.24.0 - 2026-11-28
+
+### Added
+
+- Support for Telegram Bot API 10.1 (`teloxide-core 0.20.0`): [**BC**]
+  - Add typed Rich Message models (`RichText`, `RichTextFormatted`, all 25 `RichText*` nodes, `RichBlock`, all 21 `RichBlock*` nodes with explicit wire tags such as `heading`/`pre`/`blockquote`/`pullquote`, `RichBlockCaption`, `RichBlockTableCell*`, `RichBlockListItem*`, `RichMessage::blocks_typed()`, `InputRichMessage`, and `InputRichMessageContent` / `InputMessageContent::RichMessage`) while keeping `RichMessage::blocks: Vec<serde_json::Value>` and `RichMessage::project()` intact.
+  - Add `send_rich_message` (`VisitParseModes`-exempt, throttled, `RequestReplyExt`), `send_rich_message_draft` (unthrottled), `edit_message_text::rich_message` & `edit_message_text_inline::rich_message` (making `text` optional and skipping `DefaultParseMode` injection when `rich_message` is set), `EditMessageTextInline::link_preview_options` (`RequestLinkPreviewExt`), and `BotMessagesExt::edit_rich_message` sugar.
+  - Add Join Request Queries support (`ChatJoinRequestQueryId`, `ChatJoinRequestQueryResult`, `ChatJoinRequest::query_id`, `ChatFullInfo::guard_bot`, `Me::supports_join_request_queries`, `answer_chat_join_request_query`, and `send_chat_join_request_web_app`).
+  - Add `Link`, `InputMediaLink`, `PollMedia::link`, and `InputPollOptionMedia::Link`.
+
+### Changed
+
+- Widen `send_game`, `send_checklist`, and `edit_message_checklist` `chat_id` parameters from `ChatId` to `Recipient`, and make `send_message_draft`'s `text` parameter optional (`SendMessageDraftSetters::text`, skipping `DefaultParseMode` when omitted) (`teloxide-core 0.20.0`). [**BC**]
+- Update `BotMessagesExt::edit_text` and `examples/buttons.rs` for optional `text` on `edit_message_text` / `edit_message_text_inline`.
+
 ## 0.23.2 - 2026-11-28
 
 ### Added
