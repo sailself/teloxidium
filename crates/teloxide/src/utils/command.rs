@@ -379,7 +379,7 @@ impl<'a> CommandDescriptions<'a> {
     /// [`username`]: self::CommandDescriptions::username
     #[must_use]
     pub fn username_from_me(self, me: &'a Me) -> CommandDescriptions<'a> {
-        match me.user.username.as_deref() {
+        match me.all_usernames().next() {
             Some(username) => self.username(username),
             None => self,
         }

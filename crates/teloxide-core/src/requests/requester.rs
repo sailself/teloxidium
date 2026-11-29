@@ -1059,6 +1059,11 @@ pub trait Requester {
     /// For Telegram documentation see [`GetChatMenuButton`].
     fn get_chat_menu_button(&self) -> Self::GetChatMenuButton;
 
+    type SetMySettings: Request<Payload = SetMySettings, Err = Self::Err>;
+
+    /// For Telegram documentation see [`SetMySettings`].
+    fn set_my_settings(&self) -> Self::SetMySettings;
+
     type SetMyDefaultAdministratorRights: Request<
         Payload = SetMyDefaultAdministratorRights,
         Err = Self::Err,
@@ -2088,6 +2093,7 @@ macro_rules! forward_all {
             get_my_short_description,
             set_chat_menu_button,
             get_chat_menu_button,
+            set_my_settings,
             set_my_default_administrator_rights,
             get_my_default_administrator_rights,
             delete_my_commands,

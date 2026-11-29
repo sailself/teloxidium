@@ -215,5 +215,20 @@ mod tests {
         )
         .unwrap();
         assert_eq!(shared_wq.chat_id(), None);
+
+        let inline_mode_cb: Update = serde_json::from_str(
+            r#"{
+                "update_id": 203,
+                "callback_query": {
+                    "id": "cb-inline-mode",
+                    "from": { "id": 9, "is_bot": false, "first_name": "Ada" },
+                    "inline_message_id": "inl-bot-1",
+                    "chat_instance": "ci-3",
+                    "data": "x"
+                }
+            }"#,
+        )
+        .unwrap();
+        assert_eq!(inline_mode_cb.chat_id(), None);
     }
 }

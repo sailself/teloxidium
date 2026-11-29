@@ -6,6 +6,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## unreleased
 
+## 0.28.0 - 2026-11-29
+
+### Added
+
+- Support for Telegram Bot API 10.5 (`teloxide-core 0.24.0`): [**BC**]
+  - Split `User` and `BotFullInfo` in schema checking (`pub type BotFullInfo = Me;`), and extend `Me` with `active_usernames`, `inline_query_placeholder`, `needs_inline_query_location`, `has_topic_sidebar`, `all_usernames()`, and `bot_invite_url()`.
+  - Add `CallbackQueryMode` and method `set_my_settings` across `Bot`, `Requester`, `CacheMe` (invalidating the cached `Me` on success), `Trace`, `ErasedRequester`, `DefaultParseMode`, and `Throttle`, plus `CallbackQuery` 10.5 docs (`inline_message_id` when no `message` is present).
+  - Add `WriteAccessAllowed::inviter` and include it in `Message::mentioned_users()`.
+  - Update `filter_command`, `filter_mention_command`, and `CommandDescriptions::username_from_me` to match `me.all_usernames()` (supporting active Fragment usernames alongside or without a primary username).
+
 ## 0.27.0 - 2026-11-28
 
 ### Added

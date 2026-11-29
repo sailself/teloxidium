@@ -502,13 +502,17 @@ mod tests {
             .collect(),
         );
 
-        // Some types can be more narrow in teloxide, e.g. `Me` is a subset of `User`
+        // Some types can be more narrow in teloxide, e.g. `Me` corresponds to
+        // `BotFullInfo`
         exceptions.extend(vec![
             Exception::FieldType {
                 ron_raw_type: "ReplyMarkup".to_owned(),
                 actual_type: "InlineKeyboardMarkup".to_owned(),
             },
-            Exception::FieldType { ron_raw_type: "Me".to_owned(), actual_type: "User".to_owned() },
+            Exception::FieldType {
+                ron_raw_type: "Me".to_owned(),
+                actual_type: "BotFullInfo".to_owned(),
+            },
         ]);
 
         // If checker finds that one sibling has that field name, while the other

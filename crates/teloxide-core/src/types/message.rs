@@ -3254,6 +3254,7 @@ impl Message {
             .chain(self.chat_owner_left().and_then(|l| l.new_owner.as_ref()))
             .chain(self.chat_owner_changed().map(|c| &c.new_owner))
             .chain(self.managed_bot_created().map(|m| &m.bot))
+            .chain(self.write_access_allowed().and_then(|w| w.inviter.as_ref()))
             .chain(flatten(
                 self.poll_option_added()
                     .and_then(|p| p.option_text_entities.as_deref())

@@ -1201,6 +1201,12 @@ impl Requester for Bot {
         Self::GetChatMenuButton::new(self.clone(), payloads::GetChatMenuButton::new())
     }
 
+    type SetMySettings = JsonRequest<payloads::SetMySettings>;
+
+    fn set_my_settings(&self) -> Self::SetMySettings {
+        Self::SetMySettings::new(self.clone(), payloads::SetMySettings::new())
+    }
+
     type SetMyDefaultAdministratorRights = JsonRequest<payloads::SetMyDefaultAdministratorRights>;
 
     fn set_my_default_administrator_rights(&self) -> Self::SetMyDefaultAdministratorRights {
@@ -4356,5 +4362,43 @@ mod tests {
         .unwrap();
         assert_eq!(verify_chat_json["chat_id"], -1001);
         assert_eq!(verify_chat_json["custom_description_entities"].as_array().unwrap().len(), 1);
+    }
+
+    #[test]
+    fn bot_api_10_5_set_my_settings_serialization() {
+        use crate::{payloads::SetMySettingsSetters, types::CallbackQueryMode};
+
+        let bot = Bot::new("TOKEN");
+
+        let empty_json = serde_json::to_value(bot.set_my_settings().payload_ref()).unwrap();
+        assert_eq!(empty_json, serde_json::json!({}));
+
+        let full_json = serde_json::to_value(
+            bot.set_my_settings()
+                .supports_inline_queries(true)
+                .inline_query_placeholder("Type a query...")
+                .needs_inline_query_location(true)
+                .inline_feedback_share_denominator(100)
+                .can_join_groups(true)
+                .can_read_all_group_messages(false)
+                .can_connect_to_business(true)
+                .can_manage_bots(true)
+                .supports_guest_queries(true)
+                .supports_join_request_queries(false)
+                .has_topics_enabled(true)
+                .allows_users_to_create_topics(true)
+                .has_topic_sidebar(true)
+                .can_communicate_with_bots(false)
+                .callback_query_mode(CallbackQueryMode::Auto)
+                .payload_ref(),
+        )
+        .unwrap();
+        assert_eq!(full_json["supports_inline_queries"], true);
+        assert_eq!(full_json["inline_query_placeholder"], "Type a query...");
+        assert_eq!(full_json["needs_inline_query_location"], true);
+        assert_eq!(full_json["inline_feedback_share_denominator"], 100);
+        assert_eq!(full_json["has_topic_sidebar"], true);
+        assert_eq!(full_json["can_communicate_with_bots"], false);
+        assert_eq!(full_json["callback_query_mode"], "auto");
     }
 }

@@ -1792,4 +1792,58 @@ mod test {
         };
         assert_eq!(waived_msg.paid_messages_waived(), Some(&PaidMessagesWaived {}));
     }
+
+    #[test]
+    fn bot_api_10_5_bot_invite_and_inline_callback_query() {
+        use serde_json::from_str;
+
+        let invite_update: Update = from_str(
+            r#"{
+                "update_id": 920,
+                "message": {
+                    "message_id": 15,
+                    "from": { "id": 500, "is_bot": false, "first_name": "Guest" },
+                    "chat": { "id": 500, "first_name": "Guest", "type": "private" },
+                    "date": 1790000000,
+                    "write_access_allowed": {
+                        "inviter": { "id": 1, "is_bot": false, "first_name": "Owner" }
+                    }
+                }
+            }"#,
+        )
+        .unwrap();
+        let UpdateKind::Message(ref msg) = invite_update.kind else {
+            panic!("expected Message");
+        };
+        assert_eq!(
+            msg.write_access_allowed().and_then(|w| w.inviter.as_ref()).map(|u| u.id),
+            Some(UserId(1))
+        );
+        assert!(msg.mentioned_users().any(|u| u.id == UserId(1)));
+        assert!(invite_update.mentioned_users().any(|u| u.id == UserId(1)));
+        assert_eq!(
+            from_str::<Update>(&serde_json::to_string(&invite_update).unwrap()).unwrap(),
+            invite_update
+        );
+
+        let cb_update: Update = from_str(
+            r#"{
+                "update_id": 921,
+                "callback_query": {
+                    "id": "cb-105",
+                    "from": { "id": 500, "is_bot": false, "first_name": "Guest" },
+                    "inline_message_id": "inl-bot-msg-1",
+                    "chat_instance": "ci-105",
+                    "data": "clicked"
+                }
+            }"#,
+        )
+        .unwrap();
+        assert_eq!(cb_update.from().map(|u| u.id), Some(UserId(500)));
+        assert_eq!(cb_update.chat(), None);
+        assert_eq!(
+            from_str::<Update>(&serde_json::to_string(&cb_update).unwrap()).unwrap(),
+            cb_update
+        );
+    }
 }
