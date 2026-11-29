@@ -148,6 +148,8 @@ define_message_ext! {
     (filter_managed_bot_created, Message::managed_bot_created),
     (filter_poll_option_added, Message::poll_option_added),
     (filter_poll_option_deleted, Message::poll_option_deleted),
+    (filter_community_chat_added, Message::community_chat_added),
+    (filter_community_chat_removed, Message::community_chat_removed),
     (filter_video_chat_scheduled, Message::video_chat_scheduled),
     (filter_video_chat_started, Message::video_chat_started),
     (filter_video_chat_ended, Message::video_chat_ended),
@@ -198,6 +200,7 @@ define_update_ext! {
     (filter_removed_chat_boost, UpdateKind::RemovedChatBoost, RemovedChatBoost),
     (filter_managed_bot, UpdateKind::ManagedBot, ManagedBot),
     (filter_guest_message, UpdateKind::GuestMessage, GuestMessage),
+    (filter_subscription, UpdateKind::Subscription, Subscription),
 }
 
 #[cfg(test)]
@@ -525,6 +528,76 @@ mod tests {
         assert!(matches!(
             rich_handler.dispatch(deps![rich_update]).await,
             ControlFlow::Break(ref t) if t == "Hello"
+        ));
+    }
+
+    #[tokio::test]
+    async fn filter_subscription_and_community_messages_dispatch() {
+        let sub_update: Update = serde_json::from_str(
+            r#"{
+                "update_id": 50,
+                "subscription": {
+                    "user": { "id": 77, "is_bot": false, "first_name": "Ada" },
+                    "invoice_payload": "pro-plan",
+                    "state": "active"
+                }
+            }"#,
+        )
+        .unwrap();
+
+        let added_msg: Update = serde_json::from_str(
+            r#"{
+                "update_id": 51,
+                "message": {
+                    "message_id": 80,
+                    "chat": { "id": -1001, "title": "Room", "type": "supergroup" },
+                    "date": 1784000000,
+                    "community_chat_added": {
+                        "community": { "id": 99, "name": "Builders" }
+                    }
+                }
+            }"#,
+        )
+        .unwrap();
+
+        let removed_msg: Update = serde_json::from_str(
+            r#"{
+                "update_id": 52,
+                "message": {
+                    "message_id": 81,
+                    "chat": { "id": -1001, "title": "Room", "type": "supergroup" },
+                    "date": 1784000001,
+                    "community_chat_removed": {}
+                }
+            }"#,
+        )
+        .unwrap();
+
+        let sub_handler =
+            dptree::entry().branch(Update::filter_subscription().endpoint(
+                |s: crate::types::BotSubscriptionUpdated| async move { s.invoice_payload },
+            ));
+        let added_handler =
+            dptree::entry().branch(Update::filter_message().chain(
+                Message::filter_community_chat_added().endpoint(
+                    |a: crate::types::CommunityChatAdded| async move { a.community.id.0 },
+                ),
+            ));
+        let removed_handler = dptree::entry().branch(
+            Update::filter_message().chain(
+                Message::filter_community_chat_removed()
+                    .endpoint(|_r: crate::types::CommunityChatRemoved| async move { true }),
+            ),
+        );
+
+        assert!(matches!(
+            sub_handler.dispatch(deps![sub_update]).await,
+            ControlFlow::Break(ref p) if p == "pro-plan"
+        ));
+        assert!(matches!(added_handler.dispatch(deps![added_msg]).await, ControlFlow::Break(99)));
+        assert!(matches!(
+            removed_handler.dispatch(deps![removed_msg]).await,
+            ControlFlow::Break(true)
         ));
     }
 }

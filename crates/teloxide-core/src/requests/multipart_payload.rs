@@ -90,3 +90,37 @@ impl MultipartPayload for payloads::SendPoll {
             .for_each(|f| f.move_into(into))
     }
 }
+
+impl MultipartPayload for payloads::SendRichMessage {
+    fn copy_files(&self, into: &mut dyn FnMut(InputFile)) {
+        self.rich_message.copy_files(into);
+    }
+
+    fn move_files(&mut self, into: &mut dyn FnMut(InputFile)) {
+        self.rich_message.move_files(into);
+    }
+}
+
+impl MultipartPayload for payloads::EditMessageText {
+    fn copy_files(&self, into: &mut dyn FnMut(InputFile)) {
+        if let Some(rich_message) = &self.rich_message {
+            rich_message.copy_files(into);
+        }
+    }
+
+    fn move_files(&mut self, into: &mut dyn FnMut(InputFile)) {
+        if let Some(rich_message) = &mut self.rich_message {
+            rich_message.move_files(into);
+        }
+    }
+}
+
+impl MultipartPayload for payloads::EditEphemeralMessageMedia {
+    fn copy_files(&self, into: &mut dyn FnMut(InputFile)) {
+        self.media.files().for_each(|f| f.copy_into(into))
+    }
+
+    fn move_files(&mut self, into: &mut dyn FnMut(InputFile)) {
+        self.media.files_mut().for_each(|f| f.move_into(into))
+    }
+}

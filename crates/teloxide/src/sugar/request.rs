@@ -108,7 +108,8 @@ impl_request_reply_ext! {
 impl_request_link_preview_ext! {
     (SendMessage, SendMessageSetters),
     (EditMessageText, EditMessageTextSetters),
-    (EditMessageTextInline, EditMessageTextInlineSetters)
+    (EditMessageTextInline, EditMessageTextInlineSetters),
+    (EditEphemeralMessageText, EditEphemeralMessageTextSetters)
 }
 
 #[cfg(test)]

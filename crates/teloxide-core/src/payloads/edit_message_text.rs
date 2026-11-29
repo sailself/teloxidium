@@ -13,7 +13,7 @@ impl_payload! {
     /// See also: [`EditMessageTextInline`](crate::payloads::EditMessageTextInline)
     ///
     /// [games]: https://core.telegram.org/bots/api#games
-    #[derive(Debug, PartialEq, Eq, Hash, Clone, Serialize)]
+    #[derive(Debug, PartialEq, Clone, Serialize)]
     pub EditMessageText (EditMessageTextSetters) => Message {
         required {
             /// Unique identifier for the target chat or username of the target channel (in the format `@channelusername`).
@@ -35,7 +35,7 @@ impl_payload! {
             pub entities: Vec<MessageEntity> [collect],
             /// Link preview generation options for the message
             pub link_preview_options: LinkPreviewOptions,
-            /// New rich content of the message; required if text isn't specified
+            /// New rich content of the message; required if text isn't specified. Direct upload of new files and explicit upload of files by a URL aren't supported when an inline message is edited.
             pub rich_message: InputRichMessage,
             /// A JSON-serialized object for an [inline keyboard].
             ///

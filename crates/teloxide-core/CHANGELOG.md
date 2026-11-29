@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## unreleased
 
+## 0.21.0 - 2026-11-28
+
+### Added
+
+- Support for Telegram Bot API 10.2: [**BC**]
+  - Add `InputRichBlock` (21 tagged variants and block structs), `InputRichBlockListItem`, `InputRichMessageMedia`, `InputRichMessageMediaKind`, `InputMediaVoiceNote`, and `blocks` / `media` fields + `PartialEq`/`Deserialize` support on `InputRichMessage` and `InputMedia*` (`InputFile` gains `PartialEq` and `Deserialize`)
+  - Add `edit_ephemeral_message_text`, `edit_ephemeral_message_media` (`MultipartRequest`), and `edit_ephemeral_message_caption` across `Bot`, `Requester`, `CacheMe`, `Trace`, `ErasedRequester`, `DefaultParseMode`, and `Throttle`
+  - Add `ReplyParameters::ephemeral_message_id` / `ReplyParameters::ephemeral(...)` and `BotCommand::is_ephemeral`
+  - Add `CommunityId`, `Community`, `CommunityChatAdded`, `CommunityChatRemoved`, `ChatFullInfo::community`, and `MessageKind::{CommunityChatAdded, CommunityChatRemoved}` (`Message::community_chat_added()` / `community_chat_removed()`)
+  - Add `BotSubscriptionState`, `BotSubscriptionUpdated`, `UpdateKind::Subscription`, and `AllowedUpdate::Subscription`
+
+### Changed
+
+- Switch `Bot::SendRichMessage` and `Bot::EditMessageText` from `JsonRequest` to `MultipartRequest` (with `MultipartPayload` implementations) so `InputRichMessageMedia` attachments upload via multipart [**BC**]
+- Make `ReplyParameters::message_id` optional (`Option<MessageId>`) alongside `ephemeral_message_id: Option<EphemeralMessageId>` [**BC**]
+- Drop `Eq` and `Hash` derives from `InputRichMessage` and `InputRichMessageContent` [**BC**]
+
 ## 0.20.0 - 2026-11-28
 
 ### Added

@@ -13,6 +13,7 @@ pub use bot_command_scope::*;
 pub use bot_description::*;
 pub use bot_name::*;
 pub use bot_short_description::*;
+pub use bot_subscription_updated::*;
 pub use business_bot_rights::*;
 pub use business_connection::*;
 pub use business_connection_id::*;
@@ -47,6 +48,7 @@ pub use chat_shared::*;
 pub use chat_type::*;
 pub use checklist::*;
 pub use chosen_inline_result::*;
+pub use community::*;
 pub use contact::*;
 pub use copy_text_button::*;
 pub use dice::*;
@@ -236,6 +238,7 @@ mod bot_command_scope;
 mod bot_description;
 mod bot_name;
 mod bot_short_description;
+mod bot_subscription_updated;
 mod business_bot_rights;
 mod business_connection;
 mod business_connection_id;
@@ -269,6 +272,7 @@ mod chat_shared;
 mod chat_type;
 mod checklist;
 mod chosen_inline_result;
+mod community;
 mod contact;
 mod copy_text_button;
 mod dice;
@@ -595,6 +599,7 @@ pub(crate) mod option_url_from_string {
 // Issue https://github.com/teloxide/teloxide/issues/1135
 // Workaround to avoid flattening with serde-multipart requests (involving
 // file-manipulations)
+#[allow(dead_code)]
 pub(crate) mod msg_id_as_int {
     use crate::types::MessageId;
 

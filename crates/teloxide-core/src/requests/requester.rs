@@ -1268,6 +1268,48 @@ pub trait Requester {
     where
         C: Into<ChatId>;
 
+    type EditEphemeralMessageText: Request<Payload = EditEphemeralMessageText, Err = Self::Err>;
+
+    /// For Telegram documentation see [`EditEphemeralMessageText`].
+    fn edit_ephemeral_message_text<C, T>(
+        &self,
+        chat_id: C,
+        receiver_user_id: UserId,
+        ephemeral_message_id: EphemeralMessageId,
+        text: T,
+    ) -> Self::EditEphemeralMessageText
+    where
+        C: Into<Recipient>,
+        T: Into<String>;
+
+    type EditEphemeralMessageMedia: Request<Payload = EditEphemeralMessageMedia, Err = Self::Err>;
+
+    /// For Telegram documentation see [`EditEphemeralMessageMedia`].
+    fn edit_ephemeral_message_media<C>(
+        &self,
+        chat_id: C,
+        receiver_user_id: UserId,
+        ephemeral_message_id: EphemeralMessageId,
+        media: InputMedia,
+    ) -> Self::EditEphemeralMessageMedia
+    where
+        C: Into<Recipient>;
+
+    type EditEphemeralMessageCaption: Request<
+        Payload = EditEphemeralMessageCaption,
+        Err = Self::Err,
+    >;
+
+    /// For Telegram documentation see [`EditEphemeralMessageCaption`].
+    fn edit_ephemeral_message_caption<C>(
+        &self,
+        chat_id: C,
+        receiver_user_id: UserId,
+        ephemeral_message_id: EphemeralMessageId,
+    ) -> Self::EditEphemeralMessageCaption
+    where
+        C: Into<Recipient>;
+
     type EditEphemeralMessageReplyMarkup: Request<
         Payload = EditEphemeralMessageReplyMarkup,
         Err = Self::Err,
@@ -1994,6 +2036,9 @@ macro_rules! forward_all {
             stop_poll,
             approve_suggested_post,
             decline_suggested_post,
+            edit_ephemeral_message_text,
+            edit_ephemeral_message_media,
+            edit_ephemeral_message_caption,
             edit_ephemeral_message_reply_markup,
             delete_ephemeral_message,
             delete_message,

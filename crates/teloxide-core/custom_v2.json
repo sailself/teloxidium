@@ -1,13 +1,13 @@
 {
   "version": {
     "major": 10,
-    "minor": 1,
+    "minor": 2,
     "patch": 0
   },
   "recent_changes": {
     "year": 2026,
-    "month": 6,
-    "day": 11
+    "month": 7,
+    "day": 14
   },
   "methods": [
     {
@@ -8491,7 +8491,7 @@
           }
         }
       ],
-      "maybe_multipart": false,
+      "maybe_multipart": true,
       "return_type": {
         "type": "any_of",
         "any_of": [
@@ -9187,7 +9187,7 @@
     },
     {
       "name": "editEphemeralMessageReplyMarkup",
-      "description": "Edits the inline keyboard of an ephemeral message. Returns True on success.",
+      "description": "Edits the inline keyboard of an ephemeral message. Returns *True* on success.",
       "arguments": [
         {
           "name": "chat_id",
@@ -9222,8 +9222,6 @@
           "required": true,
           "type_info": {
             "type": "integer",
-            "min": -2147483648,
-            "max": 2147483647,
             "enumeration": []
           }
         },
@@ -9246,7 +9244,7 @@
     },
     {
       "name": "deleteEphemeralMessage",
-      "description": "Deletes an ephemeral message. Returns True on success.",
+      "description": "Deletes an ephemeral message. Returns *True* on success.",
       "arguments": [
         {
           "name": "chat_id",
@@ -9281,8 +9279,6 @@
           "required": true,
           "type_info": {
             "type": "integer",
-            "min": -2147483648,
-            "max": 2147483647,
             "enumeration": []
           }
         }
@@ -11636,7 +11632,7 @@
           }
         }
       ],
-      "maybe_multipart": false,
+      "maybe_multipart": true,
       "return_type": {
         "type": "reference",
         "reference": "Message"
@@ -11754,6 +11750,255 @@
         "default": true
       },
       "documentation_link": "https://core.telegram.org/bots/api#sendchatjoinrequestwebapp"
+    },
+    {
+      "name": "editEphemeralMessageText",
+      "description": "Use this method to edit an ephemeral text message. Returns *True* on success.",
+      "arguments": [
+        {
+          "name": "chat_id",
+          "description": "Unique identifier for the target chat or username of the target supergroup in the format `@username`",
+          "required": true,
+          "type_info": {
+            "type": "any_of",
+            "any_of": [
+              {
+                "type": "integer",
+                "enumeration": []
+              },
+              {
+                "type": "string",
+                "enumeration": []
+              }
+            ]
+          }
+        },
+        {
+          "name": "receiver_user_id",
+          "description": "Identifier of the user who received the message",
+          "required": true,
+          "type_info": {
+            "type": "integer",
+            "enumeration": []
+          }
+        },
+        {
+          "name": "ephemeral_message_id",
+          "description": "Identifier of the ephemeral message to edit",
+          "required": true,
+          "type_info": {
+            "type": "integer",
+            "enumeration": []
+          }
+        },
+        {
+          "name": "text",
+          "description": "New text of the message, 1-4096 characters after entity parsing",
+          "required": true,
+          "type_info": {
+            "type": "string",
+            "enumeration": []
+          }
+        },
+        {
+          "name": "parse_mode",
+          "description": "Mode for parsing entities in the message text",
+          "required": false,
+          "type_info": {
+            "type": "string",
+            "enumeration": []
+          }
+        },
+        {
+          "name": "entities",
+          "description": "List of special entities that appear in message text",
+          "required": false,
+          "type_info": {
+            "type": "array",
+            "array": {
+              "type": "reference",
+              "reference": "MessageEntity"
+            }
+          }
+        },
+        {
+          "name": "link_preview_options",
+          "description": "Link preview generation options for the message",
+          "required": false,
+          "type_info": {
+            "type": "reference",
+            "reference": "LinkPreviewOptions"
+          }
+        },
+        {
+          "name": "reply_markup",
+          "description": "A JSON-serialized object for an inline keyboard",
+          "required": false,
+          "type_info": {
+            "type": "reference",
+            "reference": "InlineKeyboardMarkup"
+          }
+        }
+      ],
+      "maybe_multipart": false,
+      "return_type": {
+        "type": "bool",
+        "default": true
+      },
+      "documentation_link": "https://core.telegram.org/bots/api#editephemeralmessagetext"
+    },
+    {
+      "name": "editEphemeralMessageMedia",
+      "description": "Use this method to edit the media of an ephemeral message. Returns *True* on success.",
+      "arguments": [
+        {
+          "name": "chat_id",
+          "description": "Unique identifier for the target chat or username of the target supergroup in the format `@username`",
+          "required": true,
+          "type_info": {
+            "type": "any_of",
+            "any_of": [
+              {
+                "type": "integer",
+                "enumeration": []
+              },
+              {
+                "type": "string",
+                "enumeration": []
+              }
+            ]
+          }
+        },
+        {
+          "name": "receiver_user_id",
+          "description": "Identifier of the user who received the message",
+          "required": true,
+          "type_info": {
+            "type": "integer",
+            "enumeration": []
+          }
+        },
+        {
+          "name": "ephemeral_message_id",
+          "description": "Identifier of the ephemeral message to edit",
+          "required": true,
+          "type_info": {
+            "type": "integer",
+            "enumeration": []
+          }
+        },
+        {
+          "name": "media",
+          "description": "A JSON-serialized object for the new media content of the message",
+          "required": true,
+          "type_info": {
+            "type": "reference",
+            "reference": "InputMedia"
+          }
+        },
+        {
+          "name": "reply_markup",
+          "description": "A JSON-serialized object for an inline keyboard",
+          "required": false,
+          "type_info": {
+            "type": "reference",
+            "reference": "InlineKeyboardMarkup"
+          }
+        }
+      ],
+      "maybe_multipart": true,
+      "return_type": {
+        "type": "bool",
+        "default": true
+      },
+      "documentation_link": "https://core.telegram.org/bots/api#editephemeralmessagemedia"
+    },
+    {
+      "name": "editEphemeralMessageCaption",
+      "description": "Use this method to edit the caption of an ephemeral message. Returns *True* on success.",
+      "arguments": [
+        {
+          "name": "chat_id",
+          "description": "Unique identifier for the target chat or username of the target supergroup in the format `@username`",
+          "required": true,
+          "type_info": {
+            "type": "any_of",
+            "any_of": [
+              {
+                "type": "integer",
+                "enumeration": []
+              },
+              {
+                "type": "string",
+                "enumeration": []
+              }
+            ]
+          }
+        },
+        {
+          "name": "receiver_user_id",
+          "description": "Identifier of the user who received the message",
+          "required": true,
+          "type_info": {
+            "type": "integer",
+            "enumeration": []
+          }
+        },
+        {
+          "name": "ephemeral_message_id",
+          "description": "Identifier of the ephemeral message to edit",
+          "required": true,
+          "type_info": {
+            "type": "integer",
+            "enumeration": []
+          }
+        },
+        {
+          "name": "caption",
+          "description": "New caption of the message, 0-1024 characters after entities parsing",
+          "required": false,
+          "type_info": {
+            "type": "string",
+            "enumeration": []
+          }
+        },
+        {
+          "name": "parse_mode",
+          "description": "Mode for parsing entities in the message caption",
+          "required": false,
+          "type_info": {
+            "type": "string",
+            "enumeration": []
+          }
+        },
+        {
+          "name": "caption_entities",
+          "description": "List of special entities that appear in the caption",
+          "required": false,
+          "type_info": {
+            "type": "array",
+            "array": {
+              "type": "reference",
+              "reference": "MessageEntity"
+            }
+          }
+        },
+        {
+          "name": "reply_markup",
+          "description": "A JSON-serialized object for an inline keyboard",
+          "required": false,
+          "type_info": {
+            "type": "reference",
+            "reference": "InlineKeyboardMarkup"
+          }
+        }
+      ],
+      "maybe_multipart": false,
+      "return_type": {
+        "type": "bool",
+        "default": true
+      },
+      "documentation_link": "https://core.telegram.org/bots/api#editephemeralmessagecaption"
     }
   ],
   "objects": [
@@ -11994,6 +12239,15 @@
           "type_info": {
             "type": "reference",
             "reference": "Message"
+          }
+        },
+        {
+          "name": "subscription",
+          "description": "*Optional*. User payment subscription has changed",
+          "required": false,
+          "type_info": {
+            "type": "reference",
+            "reference": "BotSubscriptionUpdated"
           }
         }
       ],
@@ -12844,6 +13098,15 @@
           "type_info": {
             "type": "reference",
             "reference": "User"
+          }
+        },
+        {
+          "name": "community",
+          "description": "*Optional*. The Community to which the chat belongs",
+          "required": false,
+          "type_info": {
+            "type": "reference",
+            "reference": "Community"
           }
         }
       ],
@@ -13923,6 +14186,24 @@
             "type": "reference",
             "reference": "RichMessage"
           }
+        },
+        {
+          "name": "community_chat_added",
+          "description": "*Optional*. Service message: chat or bot added to a Community",
+          "required": false,
+          "type_info": {
+            "type": "reference",
+            "reference": "CommunityChatAdded"
+          }
+        },
+        {
+          "name": "community_chat_removed",
+          "description": "*Optional*. Service message: chat or bot removed from a Community",
+          "required": false,
+          "type_info": {
+            "type": "reference",
+            "reference": "CommunityChatRemoved"
+          }
         }
       ],
       "documentation_link": "https://core.telegram.org/bots/api#message"
@@ -14405,7 +14686,7 @@
         {
           "name": "message_id",
           "description": "Identifier of the message that will be replied to in the current chat, or in the chat *chat\\_id* if it is specified",
-          "required": true,
+          "required": false,
           "type_info": {
             "type": "integer",
             "enumeration": []
@@ -14493,6 +14774,15 @@
           "required": false,
           "type_info": {
             "type": "string",
+            "enumeration": []
+          }
+        },
+        {
+          "name": "ephemeral_message_id",
+          "description": "*Optional*. Identifier of the incoming ephemeral message that will be replied to",
+          "required": false,
+          "type_info": {
+            "type": "integer",
             "enumeration": []
           }
         }
@@ -22062,6 +22352,14 @@
             "min_len": 1,
             "max_len": 256,
             "enumeration": []
+          }
+        },
+        {
+          "name": "is_ephemeral",
+          "description": "*Optional*. *True*, if the command sends an ephemeral message",
+          "required": false,
+          "type_info": {
+            "type": "bool"
           }
         }
       ],
@@ -31627,6 +31925,30 @@
           "type_info": {
             "type": "bool"
           }
+        },
+        {
+          "name": "blocks",
+          "description": "*Optional*. Content of the rich message to send described as a list of blocks",
+          "required": false,
+          "type_info": {
+            "type": "array",
+            "array": {
+              "type": "reference",
+              "reference": "InputRichBlock"
+            }
+          }
+        },
+        {
+          "name": "media",
+          "description": "*Optional*. Media elements referenced in markdown or html",
+          "required": false,
+          "type_info": {
+            "type": "array",
+            "array": {
+              "type": "reference",
+              "reference": "InputRichMessageMedia"
+            }
+          }
         }
       ],
       "documentation_link": "https://core.telegram.org/bots/api#inputrichmessage"
@@ -31690,6 +32012,1088 @@
         }
       ],
       "documentation_link": "https://core.telegram.org/bots/api#inputmedialink"
+    },
+    {
+      "name": "Community",
+      "description": "Represents a community (a group of chats).",
+      "type": "properties",
+      "properties": [
+        {
+          "name": "id",
+          "description": "Unique identifier for this community",
+          "required": true,
+          "type_info": {
+            "type": "integer",
+            "enumeration": []
+          }
+        },
+        {
+          "name": "name",
+          "description": "Name of the community",
+          "required": true,
+          "type_info": {
+            "type": "string",
+            "enumeration": []
+          }
+        }
+      ],
+      "documentation_link": "https://core.telegram.org/bots/api#community"
+    },
+    {
+      "name": "CommunityChatAdded",
+      "description": "Describes a service message about a chat or a bot being added to a community.",
+      "type": "properties",
+      "properties": [
+        {
+          "name": "community",
+          "description": "The new community to which the chat or the bot belongs",
+          "required": true,
+          "type_info": {
+            "type": "reference",
+            "reference": "Community"
+          }
+        }
+      ],
+      "documentation_link": "https://core.telegram.org/bots/api#communitychatadded"
+    },
+    {
+      "name": "CommunityChatRemoved",
+      "description": "Describes a service message about a chat or a bot being removed from a community. Currently holds no information.",
+      "type": "unknown",
+      "documentation_link": "https://core.telegram.org/bots/api#communitychatremoved"
+    },
+    {
+      "name": "BotSubscriptionUpdated",
+      "description": "This object contains information about changes to a user payment subscription toward the current bot.",
+      "type": "properties",
+      "properties": [
+        {
+          "name": "user",
+          "description": "User who subscribed for payments toward the bot",
+          "required": true,
+          "type_info": {
+            "type": "reference",
+            "reference": "User"
+          }
+        },
+        {
+          "name": "invoice_payload",
+          "description": "Bot-specified invoice payload",
+          "required": true,
+          "type_info": {
+            "type": "string",
+            "enumeration": []
+          }
+        },
+        {
+          "name": "state",
+          "description": "The new state of the subscription",
+          "required": true,
+          "type_info": {
+            "type": "string",
+            "enumeration": [
+              "canceled",
+              "active",
+              "failed"
+            ]
+          }
+        }
+      ],
+      "documentation_link": "https://core.telegram.org/bots/api#botsubscriptionupdated"
+    },
+    {
+      "name": "InputMediaVoiceNote",
+      "description": "Represents a voice message file to be sent.",
+      "type": "properties",
+      "properties": [
+        {
+          "name": "media",
+          "description": "File to send",
+          "required": true,
+          "type_info": {
+            "type": "string",
+            "enumeration": []
+          }
+        },
+        {
+          "name": "caption",
+          "description": "*Optional*. Caption of the voice message",
+          "required": false,
+          "type_info": {
+            "type": "string",
+            "enumeration": []
+          }
+        },
+        {
+          "name": "parse_mode",
+          "description": "*Optional*. Mode for parsing entities in the caption",
+          "required": false,
+          "type_info": {
+            "type": "string",
+            "enumeration": []
+          }
+        },
+        {
+          "name": "caption_entities",
+          "description": "*Optional*. List of special entities in the caption",
+          "required": false,
+          "type_info": {
+            "type": "array",
+            "array": {
+              "type": "reference",
+              "reference": "MessageEntity"
+            }
+          }
+        },
+        {
+          "name": "duration",
+          "description": "*Optional*. Duration of the voice message in seconds",
+          "required": false,
+          "type_info": {
+            "type": "integer",
+            "enumeration": []
+          }
+        }
+      ],
+      "documentation_link": "https://core.telegram.org/bots/api#inputmediavoicenote"
+    },
+    {
+      "name": "InputRichMessageMedia",
+      "description": "Describes a media element embedded in an outgoing rich message.",
+      "type": "properties",
+      "properties": [
+        {
+          "name": "id",
+          "description": "Unique identifier of the media",
+          "required": true,
+          "type_info": {
+            "type": "string",
+            "enumeration": []
+          }
+        },
+        {
+          "name": "media",
+          "description": "The media to be sent",
+          "required": true,
+          "type_info": {
+            "type": "any_of",
+            "any_of": [
+              {
+                "type": "reference",
+                "reference": "InputMediaAnimation"
+              },
+              {
+                "type": "reference",
+                "reference": "InputMediaAudio"
+              },
+              {
+                "type": "reference",
+                "reference": "InputMediaDocument"
+              },
+              {
+                "type": "reference",
+                "reference": "InputMediaPhoto"
+              },
+              {
+                "type": "reference",
+                "reference": "InputMediaVideo"
+              },
+              {
+                "type": "reference",
+                "reference": "InputMediaVoiceNote"
+              }
+            ]
+          }
+        }
+      ],
+      "documentation_link": "https://core.telegram.org/bots/api#inputrichmessagemedia"
+    },
+    {
+      "name": "InputRichBlockListItem",
+      "description": "An item of a list to be sent.",
+      "type": "properties",
+      "properties": [
+        {
+          "name": "blocks",
+          "description": "The content of the item",
+          "required": true,
+          "type_info": {
+            "type": "array",
+            "array": {
+              "type": "reference",
+              "reference": "InputRichBlock"
+            }
+          }
+        },
+        {
+          "name": "has_checkbox",
+          "description": "*Optional*. Pass *True* if the item has a checkbox",
+          "required": false,
+          "type_info": {
+            "type": "bool"
+          }
+        },
+        {
+          "name": "is_checked",
+          "description": "*Optional*. Pass *True* if the item has a checked checkbox",
+          "required": false,
+          "type_info": {
+            "type": "bool"
+          }
+        },
+        {
+          "name": "value",
+          "description": "*Optional*. Numeric value of the item label",
+          "required": false,
+          "type_info": {
+            "type": "integer",
+            "enumeration": []
+          }
+        },
+        {
+          "name": "type",
+          "description": "*Optional*. Ordered list marker type",
+          "required": false,
+          "type_info": {
+            "type": "string",
+            "enumeration": [
+              "a",
+              "A",
+              "i",
+              "I",
+              "1"
+            ]
+          }
+        }
+      ],
+      "documentation_link": "https://core.telegram.org/bots/api#inputrichblocklistitem"
+    },
+    {
+      "name": "InputRichBlock",
+      "description": "This object represents a block in a rich formatted message to be sent.",
+      "type": "any_of",
+      "any_of": [
+        {
+          "type": "reference",
+          "reference": "InputRichBlockParagraph"
+        },
+        {
+          "type": "reference",
+          "reference": "InputRichBlockSectionHeading"
+        },
+        {
+          "type": "reference",
+          "reference": "InputRichBlockPreformatted"
+        },
+        {
+          "type": "reference",
+          "reference": "InputRichBlockFooter"
+        },
+        {
+          "type": "reference",
+          "reference": "InputRichBlockDivider"
+        },
+        {
+          "type": "reference",
+          "reference": "InputRichBlockMathematicalExpression"
+        },
+        {
+          "type": "reference",
+          "reference": "InputRichBlockAnchor"
+        },
+        {
+          "type": "reference",
+          "reference": "InputRichBlockList"
+        },
+        {
+          "type": "reference",
+          "reference": "InputRichBlockBlockQuotation"
+        },
+        {
+          "type": "reference",
+          "reference": "InputRichBlockPullQuotation"
+        },
+        {
+          "type": "reference",
+          "reference": "InputRichBlockCollage"
+        },
+        {
+          "type": "reference",
+          "reference": "InputRichBlockSlideshow"
+        },
+        {
+          "type": "reference",
+          "reference": "InputRichBlockTable"
+        },
+        {
+          "type": "reference",
+          "reference": "InputRichBlockDetails"
+        },
+        {
+          "type": "reference",
+          "reference": "InputRichBlockMap"
+        },
+        {
+          "type": "reference",
+          "reference": "InputRichBlockAnimation"
+        },
+        {
+          "type": "reference",
+          "reference": "InputRichBlockAudio"
+        },
+        {
+          "type": "reference",
+          "reference": "InputRichBlockPhoto"
+        },
+        {
+          "type": "reference",
+          "reference": "InputRichBlockVideo"
+        },
+        {
+          "type": "reference",
+          "reference": "InputRichBlockVoiceNote"
+        },
+        {
+          "type": "reference",
+          "reference": "InputRichBlockThinking"
+        }
+      ],
+      "documentation_link": "https://core.telegram.org/bots/api#inputrichblock"
+    },
+    {
+      "name": "InputRichBlockParagraph",
+      "description": "A text paragraph to be sent.",
+      "type": "properties",
+      "properties": [
+        {
+          "name": "type",
+          "description": "Type, always paragraph",
+          "required": true,
+          "type_info": {
+            "type": "string",
+            "enumeration": []
+          }
+        },
+        {
+          "name": "text",
+          "description": "Text of the block",
+          "required": true,
+          "type_info": {
+            "type": "reference",
+            "reference": "RichText"
+          }
+        }
+      ],
+      "documentation_link": "https://core.telegram.org/bots/api#inputrichblockparagraph"
+    },
+    {
+      "name": "InputRichBlockSectionHeading",
+      "description": "A section heading to be sent.",
+      "type": "properties",
+      "properties": [
+        {
+          "name": "type",
+          "description": "Type, always heading",
+          "required": true,
+          "type_info": {
+            "type": "string",
+            "enumeration": []
+          }
+        },
+        {
+          "name": "text",
+          "description": "Text of the block",
+          "required": true,
+          "type_info": {
+            "type": "reference",
+            "reference": "RichText"
+          }
+        },
+        {
+          "name": "size",
+          "description": "Relative font size 1-6",
+          "required": true,
+          "type_info": {
+            "type": "integer",
+            "enumeration": []
+          }
+        }
+      ],
+      "documentation_link": "https://core.telegram.org/bots/api#inputrichblocksectionheading"
+    },
+    {
+      "name": "InputRichBlockPreformatted",
+      "description": "A preformatted text block to be sent.",
+      "type": "properties",
+      "properties": [
+        {
+          "name": "type",
+          "description": "Type, always pre",
+          "required": true,
+          "type_info": {
+            "type": "string",
+            "enumeration": []
+          }
+        },
+        {
+          "name": "text",
+          "description": "Text of the block",
+          "required": true,
+          "type_info": {
+            "type": "reference",
+            "reference": "RichText"
+          }
+        },
+        {
+          "name": "language",
+          "description": "*Optional*. Programming language",
+          "required": false,
+          "type_info": {
+            "type": "string",
+            "enumeration": []
+          }
+        }
+      ],
+      "documentation_link": "https://core.telegram.org/bots/api#inputrichblockpreformatted"
+    },
+    {
+      "name": "InputRichBlockFooter",
+      "description": "A footer to be sent.",
+      "type": "properties",
+      "properties": [
+        {
+          "name": "type",
+          "description": "Type, always footer",
+          "required": true,
+          "type_info": {
+            "type": "string",
+            "enumeration": []
+          }
+        },
+        {
+          "name": "text",
+          "description": "Text of the block",
+          "required": true,
+          "type_info": {
+            "type": "reference",
+            "reference": "RichText"
+          }
+        }
+      ],
+      "documentation_link": "https://core.telegram.org/bots/api#inputrichblockfooter"
+    },
+    {
+      "name": "InputRichBlockDivider",
+      "description": "A divider to be sent.",
+      "type": "properties",
+      "properties": [
+        {
+          "name": "type",
+          "description": "Type, always divider",
+          "required": true,
+          "type_info": {
+            "type": "string",
+            "enumeration": []
+          }
+        }
+      ],
+      "documentation_link": "https://core.telegram.org/bots/api#inputrichblockdivider"
+    },
+    {
+      "name": "InputRichBlockMathematicalExpression",
+      "description": "A block with a mathematical expression to be sent.",
+      "type": "properties",
+      "properties": [
+        {
+          "name": "type",
+          "description": "Type, always mathematical_expression",
+          "required": true,
+          "type_info": {
+            "type": "string",
+            "enumeration": []
+          }
+        },
+        {
+          "name": "expression",
+          "description": "LaTeX expression",
+          "required": true,
+          "type_info": {
+            "type": "string",
+            "enumeration": []
+          }
+        }
+      ],
+      "documentation_link": "https://core.telegram.org/bots/api#inputrichblockmathematicalexpression"
+    },
+    {
+      "name": "InputRichBlockAnchor",
+      "description": "An anchor block to be sent.",
+      "type": "properties",
+      "properties": [
+        {
+          "name": "type",
+          "description": "Type, always anchor",
+          "required": true,
+          "type_info": {
+            "type": "string",
+            "enumeration": []
+          }
+        },
+        {
+          "name": "name",
+          "description": "Anchor name",
+          "required": true,
+          "type_info": {
+            "type": "string",
+            "enumeration": []
+          }
+        }
+      ],
+      "documentation_link": "https://core.telegram.org/bots/api#inputrichblockanchor"
+    },
+    {
+      "name": "InputRichBlockList",
+      "description": "A list of blocks to be sent.",
+      "type": "properties",
+      "properties": [
+        {
+          "name": "type",
+          "description": "Type, always list",
+          "required": true,
+          "type_info": {
+            "type": "string",
+            "enumeration": []
+          }
+        },
+        {
+          "name": "items",
+          "description": "Items of the list",
+          "required": true,
+          "type_info": {
+            "type": "array",
+            "array": {
+              "type": "reference",
+              "reference": "InputRichBlockListItem"
+            }
+          }
+        }
+      ],
+      "documentation_link": "https://core.telegram.org/bots/api#inputrichblocklist"
+    },
+    {
+      "name": "InputRichBlockBlockQuotation",
+      "description": "A block quotation to be sent.",
+      "type": "properties",
+      "properties": [
+        {
+          "name": "type",
+          "description": "Type, always blockquote",
+          "required": true,
+          "type_info": {
+            "type": "string",
+            "enumeration": []
+          }
+        },
+        {
+          "name": "blocks",
+          "description": "Content of the block",
+          "required": true,
+          "type_info": {
+            "type": "array",
+            "array": {
+              "type": "reference",
+              "reference": "InputRichBlock"
+            }
+          }
+        },
+        {
+          "name": "credit",
+          "description": "*Optional*. Credit",
+          "required": false,
+          "type_info": {
+            "type": "reference",
+            "reference": "RichText"
+          }
+        }
+      ],
+      "documentation_link": "https://core.telegram.org/bots/api#inputrichblockblockquotation"
+    },
+    {
+      "name": "InputRichBlockPullQuotation",
+      "description": "A pull quotation to be sent.",
+      "type": "properties",
+      "properties": [
+        {
+          "name": "type",
+          "description": "Type, always pullquote",
+          "required": true,
+          "type_info": {
+            "type": "string",
+            "enumeration": []
+          }
+        },
+        {
+          "name": "text",
+          "description": "Text of the block",
+          "required": true,
+          "type_info": {
+            "type": "reference",
+            "reference": "RichText"
+          }
+        },
+        {
+          "name": "credit",
+          "description": "*Optional*. Credit",
+          "required": false,
+          "type_info": {
+            "type": "reference",
+            "reference": "RichText"
+          }
+        }
+      ],
+      "documentation_link": "https://core.telegram.org/bots/api#inputrichblockpullquotation"
+    },
+    {
+      "name": "InputRichBlockCollage",
+      "description": "A collage to be sent.",
+      "type": "properties",
+      "properties": [
+        {
+          "name": "type",
+          "description": "Type, always collage",
+          "required": true,
+          "type_info": {
+            "type": "string",
+            "enumeration": []
+          }
+        },
+        {
+          "name": "blocks",
+          "description": "Elements of the collage",
+          "required": true,
+          "type_info": {
+            "type": "array",
+            "array": {
+              "type": "reference",
+              "reference": "InputRichBlock"
+            }
+          }
+        },
+        {
+          "name": "caption",
+          "description": "*Optional*. Caption",
+          "required": false,
+          "type_info": {
+            "type": "reference",
+            "reference": "RichBlockCaption"
+          }
+        }
+      ],
+      "documentation_link": "https://core.telegram.org/bots/api#inputrichblockcollage"
+    },
+    {
+      "name": "InputRichBlockSlideshow",
+      "description": "A slideshow to be sent.",
+      "type": "properties",
+      "properties": [
+        {
+          "name": "type",
+          "description": "Type, always slideshow",
+          "required": true,
+          "type_info": {
+            "type": "string",
+            "enumeration": []
+          }
+        },
+        {
+          "name": "blocks",
+          "description": "Elements of the slideshow",
+          "required": true,
+          "type_info": {
+            "type": "array",
+            "array": {
+              "type": "reference",
+              "reference": "InputRichBlock"
+            }
+          }
+        },
+        {
+          "name": "caption",
+          "description": "*Optional*. Caption",
+          "required": false,
+          "type_info": {
+            "type": "reference",
+            "reference": "RichBlockCaption"
+          }
+        }
+      ],
+      "documentation_link": "https://core.telegram.org/bots/api#inputrichblockslideshow"
+    },
+    {
+      "name": "InputRichBlockTable",
+      "description": "A table to be sent.",
+      "type": "properties",
+      "properties": [
+        {
+          "name": "type",
+          "description": "Type, always table",
+          "required": true,
+          "type_info": {
+            "type": "string",
+            "enumeration": []
+          }
+        },
+        {
+          "name": "cells",
+          "description": "Cells of the table",
+          "required": true,
+          "type_info": {
+            "type": "array",
+            "array": {
+              "type": "array",
+              "array": {
+                "type": "reference",
+                "reference": "RichBlockTableCell"
+              }
+            }
+          }
+        },
+        {
+          "name": "is_bordered",
+          "description": "*Optional*. Pass *True* if bordered",
+          "required": false,
+          "type_info": {
+            "type": "bool"
+          }
+        },
+        {
+          "name": "is_striped",
+          "description": "*Optional*. Pass *True* if striped",
+          "required": false,
+          "type_info": {
+            "type": "bool"
+          }
+        },
+        {
+          "name": "caption",
+          "description": "*Optional*. Caption",
+          "required": false,
+          "type_info": {
+            "type": "reference",
+            "reference": "RichText"
+          }
+        }
+      ],
+      "documentation_link": "https://core.telegram.org/bots/api#inputrichblocktable"
+    },
+    {
+      "name": "InputRichBlockDetails",
+      "description": "A details block to be sent.",
+      "type": "properties",
+      "properties": [
+        {
+          "name": "type",
+          "description": "Type, always details",
+          "required": true,
+          "type_info": {
+            "type": "string",
+            "enumeration": []
+          }
+        },
+        {
+          "name": "summary",
+          "description": "Summary",
+          "required": true,
+          "type_info": {
+            "type": "reference",
+            "reference": "RichText"
+          }
+        },
+        {
+          "name": "blocks",
+          "description": "Content",
+          "required": true,
+          "type_info": {
+            "type": "array",
+            "array": {
+              "type": "reference",
+              "reference": "InputRichBlock"
+            }
+          }
+        },
+        {
+          "name": "is_open",
+          "description": "*Optional*. Pass *True* if visible by default",
+          "required": false,
+          "type_info": {
+            "type": "bool"
+          }
+        }
+      ],
+      "documentation_link": "https://core.telegram.org/bots/api#inputrichblockdetails"
+    },
+    {
+      "name": "InputRichBlockMap",
+      "description": "A map block to be sent.",
+      "type": "properties",
+      "properties": [
+        {
+          "name": "type",
+          "description": "Type, always map",
+          "required": true,
+          "type_info": {
+            "type": "string",
+            "enumeration": []
+          }
+        },
+        {
+          "name": "location",
+          "description": "Center location",
+          "required": true,
+          "type_info": {
+            "type": "reference",
+            "reference": "Location"
+          }
+        },
+        {
+          "name": "zoom",
+          "description": "*Optional*. Zoom level 0-24",
+          "required": false,
+          "type_info": {
+            "type": "integer",
+            "enumeration": []
+          }
+        },
+        {
+          "name": "width",
+          "description": "*Optional*. Width 0-10000",
+          "required": false,
+          "type_info": {
+            "type": "integer",
+            "enumeration": []
+          }
+        },
+        {
+          "name": "height",
+          "description": "*Optional*. Height 0-10000",
+          "required": false,
+          "type_info": {
+            "type": "integer",
+            "enumeration": []
+          }
+        },
+        {
+          "name": "caption",
+          "description": "*Optional*. Caption",
+          "required": false,
+          "type_info": {
+            "type": "reference",
+            "reference": "RichBlockCaption"
+          }
+        }
+      ],
+      "documentation_link": "https://core.telegram.org/bots/api#inputrichblockmap"
+    },
+    {
+      "name": "InputRichBlockAnimation",
+      "description": "An animation block to be sent.",
+      "type": "properties",
+      "properties": [
+        {
+          "name": "type",
+          "description": "Type, always animation",
+          "required": true,
+          "type_info": {
+            "type": "string",
+            "enumeration": []
+          }
+        },
+        {
+          "name": "animation",
+          "description": "Animation",
+          "required": true,
+          "type_info": {
+            "type": "reference",
+            "reference": "InputMediaAnimation"
+          }
+        },
+        {
+          "name": "caption",
+          "description": "*Optional*. Caption",
+          "required": false,
+          "type_info": {
+            "type": "reference",
+            "reference": "RichBlockCaption"
+          }
+        }
+      ],
+      "documentation_link": "https://core.telegram.org/bots/api#inputrichblockanimation"
+    },
+    {
+      "name": "InputRichBlockAudio",
+      "description": "An audio block to be sent.",
+      "type": "properties",
+      "properties": [
+        {
+          "name": "type",
+          "description": "Type, always audio",
+          "required": true,
+          "type_info": {
+            "type": "string",
+            "enumeration": []
+          }
+        },
+        {
+          "name": "audio",
+          "description": "Audio",
+          "required": true,
+          "type_info": {
+            "type": "reference",
+            "reference": "InputMediaAudio"
+          }
+        },
+        {
+          "name": "caption",
+          "description": "*Optional*. Caption",
+          "required": false,
+          "type_info": {
+            "type": "reference",
+            "reference": "RichBlockCaption"
+          }
+        }
+      ],
+      "documentation_link": "https://core.telegram.org/bots/api#inputrichblockaudio"
+    },
+    {
+      "name": "InputRichBlockPhoto",
+      "description": "A photo block to be sent.",
+      "type": "properties",
+      "properties": [
+        {
+          "name": "type",
+          "description": "Type, always photo",
+          "required": true,
+          "type_info": {
+            "type": "string",
+            "enumeration": []
+          }
+        },
+        {
+          "name": "photo",
+          "description": "Photo",
+          "required": true,
+          "type_info": {
+            "type": "reference",
+            "reference": "InputMediaPhoto"
+          }
+        },
+        {
+          "name": "caption",
+          "description": "*Optional*. Caption",
+          "required": false,
+          "type_info": {
+            "type": "reference",
+            "reference": "RichBlockCaption"
+          }
+        }
+      ],
+      "documentation_link": "https://core.telegram.org/bots/api#inputrichblockphoto"
+    },
+    {
+      "name": "InputRichBlockVideo",
+      "description": "A video block to be sent.",
+      "type": "properties",
+      "properties": [
+        {
+          "name": "type",
+          "description": "Type, always video",
+          "required": true,
+          "type_info": {
+            "type": "string",
+            "enumeration": []
+          }
+        },
+        {
+          "name": "video",
+          "description": "Video",
+          "required": true,
+          "type_info": {
+            "type": "reference",
+            "reference": "InputMediaVideo"
+          }
+        },
+        {
+          "name": "caption",
+          "description": "*Optional*. Caption",
+          "required": false,
+          "type_info": {
+            "type": "reference",
+            "reference": "RichBlockCaption"
+          }
+        }
+      ],
+      "documentation_link": "https://core.telegram.org/bots/api#inputrichblockvideo"
+    },
+    {
+      "name": "InputRichBlockVoiceNote",
+      "description": "A voice note block to be sent.",
+      "type": "properties",
+      "properties": [
+        {
+          "name": "type",
+          "description": "Type, always voice_note",
+          "required": true,
+          "type_info": {
+            "type": "string",
+            "enumeration": []
+          }
+        },
+        {
+          "name": "voice_note",
+          "description": "Voice note",
+          "required": true,
+          "type_info": {
+            "type": "reference",
+            "reference": "InputMediaVoiceNote"
+          }
+        },
+        {
+          "name": "caption",
+          "description": "*Optional*. Caption",
+          "required": false,
+          "type_info": {
+            "type": "reference",
+            "reference": "RichBlockCaption"
+          }
+        }
+      ],
+      "documentation_link": "https://core.telegram.org/bots/api#inputrichblockvoicenote"
+    },
+    {
+      "name": "InputRichBlockThinking",
+      "description": "A Thinking placeholder block to be sent.",
+      "type": "properties",
+      "properties": [
+        {
+          "name": "type",
+          "description": "Type, always thinking",
+          "required": true,
+          "type_info": {
+            "type": "string",
+            "enumeration": []
+          }
+        },
+        {
+          "name": "text",
+          "description": "Text",
+          "required": true,
+          "type_info": {
+            "type": "reference",
+            "reference": "RichText"
+          }
+        }
+      ],
+      "documentation_link": "https://core.telegram.org/bots/api#inputrichblockthinking"
     }
   ]
 }

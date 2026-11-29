@@ -3,9 +3,9 @@ use serde::{de::MapAccess, Deserialize, Serialize, Serializer};
 use serde_json::Value;
 
 use crate::types::{
-    BusinessConnection, BusinessMessagesDeleted, CallbackQuery, Chat, ChatBoostRemoved,
-    ChatBoostUpdated, ChatJoinRequest, ChatMemberUpdated, ChosenInlineResult, InlineQuery,
-    ManagedBotUpdated, Message, MessageReactionCountUpdated, MessageReactionUpdated,
+    BotSubscriptionUpdated, BusinessConnection, BusinessMessagesDeleted, CallbackQuery, Chat,
+    ChatBoostRemoved, ChatBoostUpdated, ChatJoinRequest, ChatMemberUpdated, ChosenInlineResult,
+    InlineQuery, ManagedBotUpdated, Message, MessageReactionCountUpdated, MessageReactionUpdated,
     PaidMediaPurchased, Poll, PollAnswer, PreCheckoutQuery, ShippingQuery, User,
 };
 
@@ -160,6 +160,9 @@ pub enum UpdateKind {
     /// New incoming message sent to the bot in guest mode.
     GuestMessage(Message),
 
+    /// A user payment subscription toward the current bot has changed.
+    Subscription(BotSubscriptionUpdated),
+
     /// An error that happened during deserialization.
     ///
     /// This allows `teloxide` to continue working even if telegram adds a new
@@ -205,6 +208,7 @@ impl Update {
             ChatBoost(b) => return b.boost.source.user(),
             RemovedChatBoost(b) => return b.source.user(),
             ManagedBot(m) => &m.user,
+            Subscription(s) => &s.user,
 
             MessageReactionCount(_) | DeletedBusinessMessages(_) | Poll(_) | Error(_) => {
                 return None
@@ -304,6 +308,7 @@ impl Update {
             }
 
             UpdateKind::ManagedBot(m) => i6([&m.user, &m.bot].into_iter()),
+            UpdateKind::Subscription(s) => i1(once(&s.user)),
 
             UpdateKind::ChatJoinRequest(_)
             | UpdateKind::MessageReactionCount(_)
@@ -345,6 +350,7 @@ impl Update {
             | Poll(_)
             | PollAnswer(_)
             | ManagedBot(_)
+            | Subscription(_)
             | Error(_) => return None,
         };
 
@@ -468,6 +474,10 @@ impl<'de> Deserialize<'de> for UpdateKind {
                         "guest_message" => {
                             map.next_value::<Message>().ok().map(UpdateKind::GuestMessage)
                         }
+                        "subscription" => map
+                            .next_value::<BotSubscriptionUpdated>()
+                            .ok()
+                            .map(UpdateKind::Subscription),
                         _ => Some(empty_error()),
                     })
                     .unwrap_or_else(empty_error);
@@ -546,6 +556,7 @@ impl Serialize for UpdateKind {
             UpdateKind::GuestMessage(v) => {
                 s.serialize_newtype_variant(name, 24, "guest_message", v)
             }
+            UpdateKind::Subscription(v) => s.serialize_newtype_variant(name, 25, "subscription", v),
             UpdateKind::Error(v) => v.serialize(s),
         }
     }
@@ -1519,5 +1530,35 @@ mod test {
         let ug_info = gift_msg.unique_gift_info().expect("expected unique_gift_info");
         assert_eq!(ug_info.origin, UniqueGiftOrigin::Unknown);
         assert_eq!(ug_info.gift.model.rarity, Some(UniqueGiftModelRarity::Unknown));
+    }
+
+    #[test]
+    fn bot_api_10_2_subscription_update() {
+        use crate::types::BotSubscriptionState;
+
+        let json = r#"{
+            "update_id": 300,
+            "subscription": {
+                "user": { "id": 42, "is_bot": false, "first_name": "Alice" },
+                "invoice_payload": "monthly-pro",
+                "state": "active"
+            }
+        }"#;
+
+        let update: Update = serde_json::from_str(json).unwrap();
+        assert!(matches!(
+            &update.kind,
+            UpdateKind::Subscription(sub)
+                if sub.invoice_payload == "monthly-pro"
+                    && sub.state == BotSubscriptionState::Active
+        ));
+        assert_eq!(update.from().map(|u| u.id.0), Some(42));
+        assert!(update.chat().is_none());
+        assert_eq!(update.mentioned_users().map(|u| u.id.0).collect::<Vec<_>>(), [42]);
+
+        let serialized = serde_json::to_value(&update).unwrap();
+        assert_eq!(serialized["subscription"]["state"], "active");
+        let roundtrip: Update = serde_json::from_value(serialized).unwrap();
+        assert_eq!(update, roundtrip);
     }
 }

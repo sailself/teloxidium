@@ -56,7 +56,10 @@ mod delete_story;
 mod delete_webhook;
 mod edit_chat_invite_link;
 mod edit_chat_subscription_invite_link;
+mod edit_ephemeral_message_caption;
+mod edit_ephemeral_message_media;
 mod edit_ephemeral_message_reply_markup;
+mod edit_ephemeral_message_text;
 mod edit_forum_topic;
 mod edit_general_forum_topic;
 mod edit_message_caption;
@@ -257,9 +260,16 @@ pub use edit_chat_invite_link::{EditChatInviteLink, EditChatInviteLinkSetters};
 pub use edit_chat_subscription_invite_link::{
     EditChatSubscriptionInviteLink, EditChatSubscriptionInviteLinkSetters,
 };
+pub use edit_ephemeral_message_caption::{
+    EditEphemeralMessageCaption, EditEphemeralMessageCaptionSetters,
+};
+pub use edit_ephemeral_message_media::{
+    EditEphemeralMessageMedia, EditEphemeralMessageMediaSetters,
+};
 pub use edit_ephemeral_message_reply_markup::{
     EditEphemeralMessageReplyMarkup, EditEphemeralMessageReplyMarkupSetters,
 };
+pub use edit_ephemeral_message_text::{EditEphemeralMessageText, EditEphemeralMessageTextSetters};
 pub use edit_forum_topic::{EditForumTopic, EditForumTopicSetters};
 pub use edit_general_forum_topic::{EditGeneralForumTopic, EditGeneralForumTopicSetters};
 pub use edit_message_caption::{EditMessageCaption, EditMessageCaptionSetters};

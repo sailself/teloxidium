@@ -1,11 +1,11 @@
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use crate::types::{InputFile, MessageEntity, ParseMode, Seconds};
 
 /// This object represents the content of a media message to be sent.
 ///
 /// [The official docs](https://core.telegram.org/bots/api#inputmedia).
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(schemars::JsonSchema))]
 #[serde(tag = "type")]
 #[serde(rename_all = "snake_case")]
@@ -22,7 +22,7 @@ pub enum InputMedia {
 ///
 /// [The official docs](https://core.telegram.org/bots/api#inputmediaphoto).
 #[serde_with::skip_serializing_none]
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(schemars::JsonSchema))]
 pub struct InputMediaPhoto {
     /// File to send.
@@ -108,7 +108,7 @@ impl InputMediaPhoto {
 ///
 /// [The official docs](https://core.telegram.org/bots/api#inputmediavideo).
 #[serde_with::skip_serializing_none]
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(schemars::JsonSchema))]
 pub struct InputMediaVideo {
     // File to send.
@@ -266,7 +266,7 @@ impl InputMediaVideo {
 ///
 /// [The official docs](https://core.telegram.org/bots/api#inputmediaanimation).
 #[serde_with::skip_serializing_none]
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(schemars::JsonSchema))]
 pub struct InputMediaAnimation {
     /// File to send.
@@ -393,7 +393,7 @@ impl InputMediaAnimation {
 ///
 /// [The official docs](https://core.telegram.org/bots/api#inputmediaaudio).
 #[serde_with::skip_serializing_none]
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(schemars::JsonSchema))]
 pub struct InputMediaAudio {
     /// File to send.
@@ -502,7 +502,7 @@ impl InputMediaAudio {
 ///
 /// [The official docs](https://core.telegram.org/bots/api#inputmediadocument).
 #[serde_with::skip_serializing_none]
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(schemars::JsonSchema))]
 pub struct InputMediaDocument {
     /// File to send.
@@ -584,7 +584,7 @@ impl InputMediaDocument {
 ///
 /// [The official docs](https://core.telegram.org/bots/api#inputmedialivephoto).
 #[serde_with::skip_serializing_none]
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(schemars::JsonSchema))]
 pub struct InputMediaLivePhoto {
     /// Video of the live photo to send. Pass a file_id to send a file that
@@ -687,7 +687,7 @@ impl InputMediaLivePhoto {
 ///
 /// [The official docs](https://core.telegram.org/bots/api#inputmediasticker).
 #[serde_with::skip_serializing_none]
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(schemars::JsonSchema))]
 pub struct InputMediaSticker {
     /// File to send.
@@ -721,7 +721,7 @@ impl InputMediaSticker {
 ///
 /// [The official docs](https://core.telegram.org/bots/api#inputmedialocation).
 #[serde_with::skip_serializing_none]
-#[derive(Clone, Debug, PartialEq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(schemars::JsonSchema))]
 pub struct InputMediaLocation {
     /// Latitude of the location.
@@ -760,7 +760,7 @@ impl InputMediaLocation {
 ///
 /// [The official docs](https://core.telegram.org/bots/api#inputmediavenue).
 #[serde_with::skip_serializing_none]
-#[derive(Clone, Debug, PartialEq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(schemars::JsonSchema))]
 pub struct InputMediaVenue {
     /// Latitude of the location.
@@ -920,10 +920,77 @@ impl InputMedia {
     }
 }
 
+/// Represents a voice message file to be sent.
+///
+/// [The official docs](https://core.telegram.org/bots/api#inputmediavoicenote).
+#[serde_with::skip_serializing_none]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(schemars::JsonSchema))]
+pub struct InputMediaVoiceNote {
+    /// File to send.
+    pub media: InputFile,
+
+    /// Caption of the voice message to be sent, 0-1024 characters after
+    /// entities parsing.
+    pub caption: Option<String>,
+
+    /// Mode for parsing entities in the voice message caption. See [formatting
+    /// options] for more details.
+    ///
+    /// [formatting options]: https://core.telegram.org/bots/api#formatting-options
+    pub parse_mode: Option<ParseMode>,
+
+    /// List of special entities that appear in the caption, which can be
+    /// specified instead of `parse_mode`.
+    pub caption_entities: Option<Vec<MessageEntity>>,
+
+    /// Duration of the voice message in seconds.
+    pub duration: Option<Seconds>,
+}
+
+impl InputMediaVoiceNote {
+    /// Creates a new [`InputMediaVoiceNote`].
+    #[must_use]
+    pub const fn new(media: InputFile) -> Self {
+        Self { media, caption: None, parse_mode: None, caption_entities: None, duration: None }
+    }
+
+    pub fn media(mut self, val: InputFile) -> Self {
+        self.media = val;
+        self
+    }
+
+    pub fn caption<S>(mut self, val: S) -> Self
+    where
+        S: Into<String>,
+    {
+        self.caption = Some(val.into());
+        self
+    }
+
+    pub const fn parse_mode(mut self, val: ParseMode) -> Self {
+        self.parse_mode = Some(val);
+        self
+    }
+
+    pub fn caption_entities<C>(mut self, val: C) -> Self
+    where
+        C: IntoIterator<Item = MessageEntity>,
+    {
+        self.caption_entities = Some(val.into_iter().collect());
+        self
+    }
+
+    pub const fn duration(mut self, val: Seconds) -> Self {
+        self.duration = Some(val);
+        self
+    }
+}
+
 /// Represents an HTTP link to be sent.
 ///
 /// [The official docs](https://core.telegram.org/bots/api#inputmedialink).
-#[derive(Clone, Debug, Eq, Hash, PartialEq, Serialize)]
+#[derive(Clone, Debug, Eq, Hash, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(schemars::JsonSchema))]
 pub struct InputMediaLink {
     /// HTTP URL of the link.
@@ -1056,11 +1123,32 @@ mod tests {
         assert_eq!(json["has_spoiler"], true);
 
         let sticker = InputMediaSticker::new(InputFile::file_id("s1".into())).emoji("😎");
-        assert_eq!(serde_json::to_string(&sticker).unwrap(), r#"{"media":"s1","emoji":"😎"}"#);
+        let sticker_json = serde_json::to_value(&sticker).unwrap();
+        assert_eq!(sticker_json, serde_json::json!({"media": "s1", "emoji": "😎"}));
+        assert_eq!(serde_json::from_value::<InputMediaSticker>(sticker_json).unwrap(), sticker);
+
+        let location = InputMediaLocation::new(35.5, 139.7).horizontal_accuracy(15.0);
+        let location_json = serde_json::to_value(&location).unwrap();
+        assert_eq!(serde_json::from_value::<InputMediaLocation>(location_json).unwrap(), location);
 
         let venue = InputMediaVenue::new(10.0, 20.0, "Title", "Addr").google_place_id("gp1");
         let venue_json = serde_json::to_value(&venue).unwrap();
         assert_eq!(venue_json["title"], "Title");
         assert_eq!(venue_json["google_place_id"], "gp1");
+        assert_eq!(serde_json::from_value::<InputMediaVenue>(venue_json).unwrap(), venue);
+
+        let link = InputMediaLink::new(reqwest::Url::parse("https://example.com/item").unwrap());
+        let link_json = serde_json::to_value(&link).unwrap();
+        assert_eq!(serde_json::from_value::<InputMediaLink>(link_json).unwrap(), link);
+
+        let voice_note = InputMediaVoiceNote::new(InputFile::file_id("vn-1".into()))
+            .caption("Voice")
+            .duration(Seconds::from_seconds(12));
+        let vn_json = serde_json::to_value(&voice_note).unwrap();
+        assert_eq!(
+            vn_json,
+            serde_json::json!({"media": "vn-1", "caption": "Voice", "duration": 12})
+        );
+        assert_eq!(serde_json::from_value::<InputMediaVoiceNote>(vn_json).unwrap(), voice_note);
     }
 }
