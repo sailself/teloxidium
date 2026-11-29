@@ -49,6 +49,7 @@ enum ApiCheckError {
 #[derive(Debug, Clone, PartialEq)]
 enum Exception {
     MethodField { method: String, param: String },
+    ParamOptional { method: String, param: String },
     FieldType { ron_raw_type: String, actual_type: String },
     SiblingParam { param: String },
 }
@@ -69,6 +70,10 @@ impl Exceptions {
 
     fn is_method_field_exception(&self, method: String, param: String) -> bool {
         self.exceptions.contains(&Exception::MethodField { method, param })
+    }
+
+    fn is_param_optional_exception(&self, method: String, param: String) -> bool {
+        self.exceptions.contains(&Exception::ParamOptional { method, param })
     }
 
     fn is_field_type_exception(&self, ron_raw_type: String, actual_type: String) -> bool {
@@ -317,7 +322,10 @@ fn check_param(
             });
         }
         ron_param.ty = *ron_param_type.clone()
-    } else if !param.required && !ignore_optional {
+    } else if !param.required
+        && !ignore_optional
+        && !exceptions.is_param_optional_exception(method_name.clone(), param.name.clone())
+    {
         errors.push(ApiCheckError::ParamIsNotRequired {
             method: method_name.clone(),
             param: param.name.clone(),
@@ -464,6 +472,35 @@ mod tests {
                 param: "inline_message_id".to_owned(),
             },
         ]);
+
+        // Decision 4: Telegram Bot API 10.4 made `chat_id` optional on the 14
+        // ephemeral-capable send methods when replying to a callback query with
+        // `receiver_user_id` omitted. Teloxidium keeps `chat_id` as a required
+        // constructor argument on those builders per AGENTS.md.
+        exceptions.extend(
+            [
+                "sendMessage",
+                "sendRichMessage",
+                "sendAnimation",
+                "sendAudio",
+                "sendContact",
+                "sendDocument",
+                "sendLivePhoto",
+                "sendLocation",
+                "sendPhoto",
+                "sendSticker",
+                "sendVenue",
+                "sendVideo",
+                "sendVideoNote",
+                "sendVoice",
+            ]
+            .into_iter()
+            .map(|method| Exception::ParamOptional {
+                method: method.to_owned(),
+                param: "chat_id".to_owned(),
+            })
+            .collect(),
+        );
 
         // Some types can be more narrow in teloxide, e.g. `Me` is a subset of `User`
         exceptions.extend(vec![

@@ -93,6 +93,8 @@ impl_request_reply_ext! {
     (CopyMessage, CopyMessageSetters),
     (SendMessage, SendMessageSetters),
     (SendRichMessage, SendRichMessageSetters),
+    (SendWidget, SendWidgetSetters),
+    (SendSharedWidget, SendSharedWidgetSetters),
     (SendSticker, SendStickerSetters),
     (SendMediaGroup, SendMediaGroupSetters),
     (SendAnimation, SendAnimationSetters),
@@ -232,5 +234,26 @@ mod tests {
         let sugar = bot.send_rich_message(ChatId(1234), rich).reply_to(MessageId(77));
 
         assert_eq!(real.deref().reply_parameters, sugar.deref().reply_parameters);
+    }
+
+    #[test]
+    fn test_reply_to_send_widget_and_shared_widget() {
+        let bot = Bot::new("TOKEN");
+        let chat = ChatId(1);
+        let msg = 99;
+
+        let widget_real = bot
+            .send_widget(chat, "<p>Hi</p>")
+            .reply_parameters(ReplyParameters::new(MessageId(msg)));
+        let widget_sugar = bot.send_widget(chat, "<p>Hi</p>").reply_to(MessageId(msg));
+        assert_eq!(widget_real.deref().reply_parameters, widget_sugar.deref().reply_parameters);
+
+        let shared_real = bot
+            .send_shared_widget(chat, crate::types::WidgetId("w-1".into()))
+            .reply_parameters(ReplyParameters::new(MessageId(msg)));
+        let shared_sugar = bot
+            .send_shared_widget(chat, crate::types::WidgetId("w-1".into()))
+            .reply_to(MessageId(msg));
+        assert_eq!(shared_real.deref().reply_parameters, shared_sugar.deref().reply_parameters);
     }
 }

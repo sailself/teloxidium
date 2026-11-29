@@ -51,7 +51,7 @@ impl From<ButtonStyle> for RichMessageButtonStyle {
 ///
 /// [The official docs](https://core.telegram.org/bots/api#richmessagebutton).
 #[serde_with::skip_serializing_none]
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Eq, Hash, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(schemars::JsonSchema))]
 pub struct RichMessageButton {
     /// Text of the button. May contain only plain text,
@@ -69,7 +69,7 @@ pub struct RichMessageButton {
 }
 
 /// Action carried by a [`RichMessageButton`].
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, Eq, Hash, PartialEq)]
 #[cfg_attr(test, derive(schemars::JsonSchema))]
 #[cfg_attr(test, schemars(rename_all = "snake_case"))]
 pub enum RichMessageButtonKind {

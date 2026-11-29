@@ -495,6 +495,23 @@ macro_rules! requester_forward {
             $body!(send_rich_message_draft this (chat_id: C, draft_id: DraftId, rich_message: InputRichMessage))
         }
     };
+    (@method send_widget $body:ident $ty:ident) => {
+        type SendWidget = $ty![SendWidget];
+
+        fn send_widget<C, H>(&self, chat_id: C, html: H) -> Self::SendWidget where C: Into<Recipient>,
+        H: Into<String> {
+            let this = self;
+            $body!(send_widget this (chat_id: C, html: H))
+        }
+    };
+    (@method send_shared_widget $body:ident $ty:ident) => {
+        type SendSharedWidget = $ty![SendSharedWidget];
+
+        fn send_shared_widget<C>(&self, chat_id: C, widget_id: WidgetId) -> Self::SendSharedWidget where C: Into<Recipient> {
+            let this = self;
+            $body!(send_shared_widget this (chat_id: C, widget_id: WidgetId))
+        }
+    };
     (@method answer_chat_join_request_query $body:ident $ty:ident) => {
         type AnswerChatJoinRequestQuery = $ty![AnswerChatJoinRequestQuery];
 
@@ -1343,6 +1360,14 @@ macro_rules! requester_forward {
             $body!(answer_guest_query this (guest_query_id: GuestQueryId, result: InlineQueryResult))
         }
     };
+    (@method answer_widget_query $body:ident $ty:ident) => {
+        type AnswerWidgetQuery = $ty![AnswerWidgetQuery];
+
+        fn answer_widget_query(&self, widget_query_id: WidgetQueryId) -> Self::AnswerWidgetQuery {
+            let this = self;
+            $body!(answer_widget_query this (widget_query_id: WidgetQueryId))
+        }
+    };
     (@method save_prepared_inline_message $body:ident $ty:ident) => {
         type SavePreparedInlineMessage = $ty![SavePreparedInlineMessage];
 
@@ -1461,6 +1486,30 @@ macro_rules! requester_forward {
         fn edit_message_reply_markup_inline<I>(&self, inline_message_id: I) -> Self::EditMessageReplyMarkupInline where I: Into<String> {
             let this = self;
             $body!(edit_message_reply_markup_inline this (inline_message_id: I))
+        }
+    };
+    (@method edit_message_widget_data $body:ident $ty:ident) => {
+        type EditMessageWidgetData = $ty![EditMessageWidgetData];
+
+        fn edit_message_widget_data<C>(&self, chat_id: C, message_id: MessageId) -> Self::EditMessageWidgetData where C: Into<Recipient> {
+            let this = self;
+            $body!(edit_message_widget_data this (chat_id: C, message_id: MessageId))
+        }
+    };
+    (@method edit_message_widget_data_inline $body:ident $ty:ident) => {
+        type EditMessageWidgetDataInline = $ty![EditMessageWidgetDataInline];
+
+        fn edit_message_widget_data_inline<I>(&self, inline_message_id: I) -> Self::EditMessageWidgetDataInline where I: Into<String> {
+            let this = self;
+            $body!(edit_message_widget_data_inline this (inline_message_id: I))
+        }
+    };
+    (@method edit_shared_widget_data $body:ident $ty:ident) => {
+        type EditSharedWidgetData = $ty![EditSharedWidgetData];
+
+        fn edit_shared_widget_data<P>(&self, widget_id: WidgetId, public_data: P) -> Self::EditSharedWidgetData where P: Into<String> {
+            let this = self;
+            $body!(edit_shared_widget_data this (widget_id: WidgetId, public_data: P))
         }
     };
     (@method stop_poll $body:ident $ty:ident) => {
@@ -1709,6 +1758,22 @@ macro_rules! requester_forward {
             $body!(get_user_gifts this (user_id: UserId))
         }
     };
+    (@method get_unique_gift $body:ident $ty:ident) => {
+        type GetUniqueGift = $ty![GetUniqueGift];
+
+        fn get_unique_gift<N>(&self, name: N) -> Self::GetUniqueGift where N: Into<String> {
+            let this = self;
+            $body!(get_unique_gift this (name: N))
+        }
+    };
+    (@method get_chat_share_theme_backdrops $body:ident $ty:ident) => {
+        type GetChatShareThemeBackdrops = $ty![GetChatShareThemeBackdrops];
+
+        fn get_chat_share_theme_backdrops(&self, ) -> Self::GetChatShareThemeBackdrops {
+            let this = self;
+            $body!(get_chat_share_theme_backdrops this ())
+        }
+    };
     (@method get_chat_gifts $body:ident $ty:ident) => {
         type GetChatGifts = $ty![GetChatGifts];
 
@@ -1851,6 +1916,14 @@ macro_rules! requester_forward {
         fn convert_gift_to_stars(&self, business_connection_id: BusinessConnectionId, owned_gift_id: OwnedGiftId) -> Self::ConvertGiftToStars {
             let this = self;
             $body!(convert_gift_to_stars this (business_connection_id: BusinessConnectionId, owned_gift_id: OwnedGiftId))
+        }
+    };
+    (@method delete_business_account_gift $body:ident $ty:ident) => {
+        type DeleteBusinessAccountGift = $ty![DeleteBusinessAccountGift];
+
+        fn delete_business_account_gift(&self, business_connection_id: BusinessConnectionId, owned_gift_id: OwnedGiftId) -> Self::DeleteBusinessAccountGift {
+            let this = self;
+            $body!(delete_business_account_gift this (business_connection_id: BusinessConnectionId, owned_gift_id: OwnedGiftId))
         }
     };
     (@method upgrade_gift $body:ident $ty:ident) => {

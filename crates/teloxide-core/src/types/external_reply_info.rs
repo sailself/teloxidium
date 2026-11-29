@@ -3,7 +3,7 @@ use serde::{Deserialize, Serialize};
 use crate::types::{
     Animation, Audio, Chat, Checklist, Contact, Dice, Document, Game, Giveaway, GiveawayWinners,
     Invoice, LinkPreviewOptions, LivePhoto, Location, MessageId, MessageOrigin, PaidMediaInfo,
-    PhotoSize, Poll, Sticker, Story, Venue, Video, VideoNote, Voice,
+    PhotoSize, Poll, Sticker, Story, Venue, Video, VideoNote, Voice, Widget,
 };
 
 /// This object contains information about a message that is being replied to,
@@ -122,6 +122,8 @@ impl<'de> Deserialize<'de> for ExternalReplyInfo {
             Some(parse_variant(v, ExternalReplyInfoKind::VideoNote))
         } else if let Some(v) = take_non_null(&mut map, "voice") {
             Some(parse_variant(v, ExternalReplyInfoKind::Voice))
+        } else if let Some(v) = take_non_null(&mut map, "widget") {
+            Some(parse_variant(v, ExternalReplyInfoKind::Widget))
         } else {
             take_non_null(&mut map, "invoice")
                 .map(|v| parse_variant(v, ExternalReplyInfoKind::Invoice))
@@ -176,6 +178,7 @@ pub enum ExternalReplyInfoKind {
     Video(Video),
     VideoNote(VideoNote),
     Voice(Voice),
+    Widget(Widget),
     Invoice(Invoice),
 }
 
@@ -284,5 +287,33 @@ mod tests {
             }
             other => panic!("expected LivePhoto variant, got {other:?}"),
         }
+    }
+
+    #[test]
+    fn bot_api_10_4_widget_external_reply() {
+        use crate::types::WidgetId;
+
+        let json = r#"{
+            "origin": { "type": "user", "date": 1787600000, "sender_user": { "id": 1, "is_bot": false, "first_name": "A" } },
+            "widget": {
+                "id": "w-ext-1",
+                "width": 250,
+                "height": 150,
+                "html": "<p>Widget</p>",
+                "public_data": "pub",
+                "chat_data": "chat"
+            }
+        }"#;
+        let parsed: ExternalReplyInfo = serde_json::from_str(json).unwrap();
+        match &parsed.kind {
+            Some(ExternalReplyInfoKind::Widget(w)) => {
+                assert_eq!(w.id, Some(WidgetId("w-ext-1".into())));
+                assert_eq!(w.html, "<p>Widget</p>");
+            }
+            other => panic!("expected Widget variant, got {other:?}"),
+        }
+        let roundtrip: ExternalReplyInfo =
+            serde_json::from_str(&serde_json::to_string(&parsed).unwrap()).unwrap();
+        assert_eq!(roundtrip, parsed);
     }
 }

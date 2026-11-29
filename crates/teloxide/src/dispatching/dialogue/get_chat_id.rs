@@ -1,6 +1,6 @@
 use crate::types::{
     CallbackQuery, Chat, ChatId, ChatJoinRequest, ChatMemberUpdated, MaybeInaccessibleMessage,
-    Message, MessageGenerationStopped, Update, UpdateKind,
+    Message, MessageGenerationStopped, Update, UpdateKind, WidgetQuery,
 };
 
 /// Something that may have a chat ID.
@@ -71,6 +71,12 @@ impl GetChatId for ChatJoinRequest {
 impl GetChatId for MessageGenerationStopped {
     fn chat_id(&self) -> Option<ChatId> {
         Some(self.chat.id)
+    }
+}
+
+impl GetChatId for WidgetQuery {
+    fn chat_id(&self) -> Option<ChatId> {
+        self.chat.as_ref().map(|c| c.id)
     }
 }
 
@@ -160,5 +166,54 @@ mod tests {
         } else {
             panic!("expected CallbackQuery");
         }
+
+        let in_chat_wq: Update = serde_json::from_str(
+            r#"{
+                "update_id": 200,
+                "widget_query": {
+                    "id": "wq-chat",
+                    "from": { "id": 9, "is_bot": false, "first_name": "Ada" },
+                    "chat": { "id": -10077, "title": "Room", "type": "supergroup" },
+                    "message_id": 12,
+                    "chat_instance": "ci-1",
+                    "type": { "type": "data" },
+                    "data": "x"
+                }
+            }"#,
+        )
+        .unwrap();
+        assert_eq!(in_chat_wq.chat_id(), Some(ChatId(-10077)));
+
+        let inline_wq: Update = serde_json::from_str(
+            r#"{
+                "update_id": 201,
+                "widget_query": {
+                    "id": "wq-inline",
+                    "from": { "id": 9, "is_bot": false, "first_name": "Ada" },
+                    "inline_message_id": "inl-1",
+                    "chat_instance": "ci-2",
+                    "chat_type": "private",
+                    "type": { "type": "data" },
+                    "data": "x"
+                }
+            }"#,
+        )
+        .unwrap();
+        assert_eq!(inline_wq.chat_id(), None);
+
+        let shared_wq: Update = serde_json::from_str(
+            r#"{
+                "update_id": 202,
+                "shared_widget_query": {
+                    "id": "wq-shared",
+                    "from": { "id": 9, "is_bot": false, "first_name": "Ada" },
+                    "type": { "type": "data" },
+                    "data": "x",
+                    "widget_id": "w-9"
+                }
+            }"#,
+        )
+        .unwrap();
+        assert_eq!(shared_wq.chat_id(), None);
     }
 }

@@ -6,6 +6,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## unreleased
 
+## 0.27.0 - 2026-11-28
+
+### Added
+
+- Support for Telegram Bot API 10.4 (`teloxide-core 0.23.0`): [**BC**]
+  - Add HTML Widgets & widget queries (`WidgetId`, `WidgetQueryId`, `Widget`, `WidgetQuery`, `SharedWidgetQuery`, `WidgetQueryType*`, `WidgetQueryWallet`, `InputWidgetMessageContent`, `InputSharedWidgetMessageContent`, `MediaKind::Widget`, `ExternalReplyInfoKind::Widget`, `UpdateKind::{WidgetQuery, SharedWidgetQuery}`, `AllowedUpdate::{WidgetQuery, SharedWidgetQuery}`), methods `send_widget`, `send_shared_widget`, `answer_widget_query`, `edit_message_widget_data`, `edit_message_widget_data_inline`, and `edit_shared_widget_data`, `RequestReplyExt` for widget sends, `GetChatId for WidgetQuery`, and filters `filter_widget_query`, `filter_shared_widget_query`, and `filter_widget`.
+  - Add TON wallet & NFTs (`TonNftAttribute`, `TonNft`, `TonWalletCardSticker`, `TonWalletCard`, `TonWalletTransfer`, `ChatFullInfoPrivate::ton_wallet_card` / `ChatFullInfo::ton_wallet_card()`, `MessageKind::TonWalletTransfer`, and `filter_ton_wallet_transfer`) and rename `StoryAreaPosition` to `AreaPosition`.
+  - Add chat share themes (`EmojiType*`, `ChatShareTheme*`, `ChatShareThemeBackdrop`, `ChatShareThemeBackdrops`, `ChatFullInfo::share_theme`, and `get_chat_share_theme_backdrops`), unique/business gift methods (`get_unique_gift`, `delete_business_account_gift`), and `PaidMessagesWaived` (`MessageKind::PaidMessagesWaived` and `filter_paid_messages_waived`).
+  - Add rich quote & formatting support (`RichTextTonAddress`, `RichTextFormatted::TonAddress`, `TextQuote::rich_texts_typed()`, `ReplyParameters::quote_rich_texts` — preserving `Eq`/`Hash` and omitting legacy quote fields when non-empty, plus `verify_user` / `verify_chat` `custom_description_parse_mode` / `custom_description_entities` and `Message::bot_topic_url` / `bot_topic_url_of`).
+  - Document placeholder `ChatId` handling on `EphemeralMessageParameters::for_callback` while keeping `chat_id: Recipient` positional on the 14 ephemeral-capable send methods.
+
 ## 0.26.0 - 2026-11-28
 
 ### Added

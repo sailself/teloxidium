@@ -21,7 +21,10 @@ pub struct KeyboardButtonRequestManagedBot {
     /// Suggested name for the bot.
     pub suggested_name: Option<String>,
 
-    /// Suggested username for the bot.
+    /// Suggested username for the bot. Must end with `"bot"` (or, for Telegram
+    /// Premium creators since Bot API 10.4, also `"agent"`, `"ai"`, `"app"`,
+    /// `"game"`, or `"gay"` as a secondary username alongside an auto-assigned
+    /// `"bot"` username).
     pub suggested_username: Option<String>,
 }
 

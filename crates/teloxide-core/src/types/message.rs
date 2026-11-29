@@ -15,13 +15,13 @@ use crate::types::{
     Giveaway, GiveawayCompleted, GiveawayCreated, GiveawayWinners, GuestQueryId,
     InlineKeyboardMarkup, Invoice, LinkPreviewOptions, LivePhoto, Location, ManagedBotCreated,
     MaybeInaccessibleMessage, MessageAutoDeleteTimerChanged, MessageEntity, MessageEntityRef,
-    MessageId, MessageOrigin, PaidMediaInfo, PaidMessagePriceChanged, PassportData, PhotoSize,
-    Poll, PollOptionAdded, PollOptionDeleted, ProximityAlertTriggered, RefundedPayment,
-    RichMessage, Sticker, Story, SuccessfulPayment, SuggestedPostApprovalFailed,
+    MessageId, MessageOrigin, PaidMediaInfo, PaidMessagePriceChanged, PaidMessagesWaived,
+    PassportData, PhotoSize, Poll, PollOptionAdded, PollOptionDeleted, ProximityAlertTriggered,
+    RefundedPayment, RichMessage, Sticker, Story, SuccessfulPayment, SuggestedPostApprovalFailed,
     SuggestedPostApproved, SuggestedPostDeclined, SuggestedPostInfo, SuggestedPostPaid,
-    SuggestedPostRefunded, TextQuote, ThreadId, True, UniqueGiftInfo, User, UsersShared, Venue,
-    Video, VideoChatEnded, VideoChatParticipantsInvited, VideoChatScheduled, VideoChatStarted,
-    VideoNote, Voice, WebAppData, WriteAccessAllowed,
+    SuggestedPostRefunded, TextQuote, ThreadId, TonWalletTransfer, True, UniqueGiftInfo, User,
+    UsersShared, Venue, Video, VideoChatEnded, VideoChatParticipantsInvited, VideoChatScheduled,
+    VideoChatStarted, VideoNote, Voice, WebAppData, Widget, WriteAccessAllowed,
 };
 
 /// This object represents a message.
@@ -239,6 +239,8 @@ pub enum MessageKind {
     CommunityChatAdded(MessageCommunityChatAdded),
     CommunityChatJoined(MessageCommunityChatJoined),
     CommunityChatRemoved(MessageCommunityChatRemoved),
+    PaidMessagesWaived(MessagePaidMessagesWaived),
+    TonWalletTransfer(MessageTonWalletTransfer),
     /// An empty, content-less message, that can appear in callback queries
     /// attached to old messages.
     Empty {},
@@ -350,10 +352,12 @@ const KNOWN_MODELLED_CONTENT_KEYS: &[&str] = &[
     "community_chat_added",
     "community_chat_joined",
     "community_chat_removed",
+    "widget",
+    "paid_messages_waived",
+    "ton_wallet_transfer",
 ];
 
-const KNOWN_UNMODELLED_CONTENT_KEYS: &[&str] =
-    &["widget", "paid_messages_waived", "ton_wallet_transfer"];
+const KNOWN_UNMODELLED_CONTENT_KEYS: &[&str] = &[];
 
 struct EmptyFallback {
     failed_modelled: Vec<String>,
@@ -502,6 +506,8 @@ enum MessageKindDe {
     CommunityChatAdded(MessageCommunityChatAdded),
     CommunityChatJoined(MessageCommunityChatJoined),
     CommunityChatRemoved(MessageCommunityChatRemoved),
+    PaidMessagesWaived(MessagePaidMessagesWaived),
+    TonWalletTransfer(MessageTonWalletTransfer),
     Empty(EmptyFallback),
 }
 
@@ -568,6 +574,8 @@ impl From<MessageKindDe> for MessageKind {
             MessageKindDe::CommunityChatAdded(v) => Self::CommunityChatAdded(v),
             MessageKindDe::CommunityChatJoined(v) => Self::CommunityChatJoined(v),
             MessageKindDe::CommunityChatRemoved(v) => Self::CommunityChatRemoved(v),
+            MessageKindDe::PaidMessagesWaived(v) => Self::PaidMessagesWaived(v),
+            MessageKindDe::TonWalletTransfer(v) => Self::TonWalletTransfer(v),
             MessageKindDe::Empty(_) => Self::Empty {},
         }
     }
@@ -636,6 +644,8 @@ const _: fn(MessageKind) -> MessageKindDe = |kind| match kind {
     MessageKind::CommunityChatAdded(v) => MessageKindDe::CommunityChatAdded(v),
     MessageKind::CommunityChatJoined(v) => MessageKindDe::CommunityChatJoined(v),
     MessageKind::CommunityChatRemoved(v) => MessageKindDe::CommunityChatRemoved(v),
+    MessageKind::PaidMessagesWaived(v) => MessageKindDe::PaidMessagesWaived(v),
+    MessageKind::TonWalletTransfer(v) => MessageKindDe::TonWalletTransfer(v),
     MessageKind::Empty {} => MessageKindDe::Empty(EmptyFallback {
         failed_modelled: Vec::new(),
         known_unmodelled: Vec::new(),
@@ -974,6 +984,7 @@ pub enum MediaKind {
     Video(MediaVideo),
     VideoNote(MediaVideoNote),
     Voice(MediaVoice),
+    Widget(MediaWidget),
     Migration(ChatMigration),
 }
 
@@ -1295,6 +1306,26 @@ pub struct MediaVoice {
     /// bot commands, etc. that appear in the caption.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub caption_entities: Vec<MessageEntity>,
+}
+
+#[serde_with::skip_serializing_none]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(schemars::JsonSchema))]
+pub struct MediaWidget {
+    /// Message is an HTML widget, information about the widget.
+    pub widget: Widget,
+
+    /// Caption for the widget, 0-1024 characters.
+    pub caption: Option<String>,
+
+    /// For messages with a caption, special entities like usernames, URLs,
+    /// bot commands, etc. that appear in the caption.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub caption_entities: Vec<MessageEntity>,
+
+    /// `true`, if the caption must be shown above the widget.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub show_caption_above_media: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -1642,6 +1673,24 @@ pub struct MessageCommunityChatRemoved {
     pub community_chat_removed: CommunityChatRemoved,
 }
 
+#[serde_with::skip_serializing_none]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(schemars::JsonSchema))]
+pub struct MessagePaidMessagesWaived {
+    /// Service message: the sender of the message used a link of the other
+    /// user, which allows sending messages to the user without paying Telegram
+    /// Stars.
+    pub paid_messages_waived: PaidMessagesWaived,
+}
+
+#[serde_with::skip_serializing_none]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(schemars::JsonSchema))]
+pub struct MessageTonWalletTransfer {
+    /// Service message: a transfer with a TON wallet.
+    pub ton_wallet_transfer: TonWalletTransfer,
+}
+
 mod getters {
     use chrono::{DateTime, Utc};
     use std::ops::Deref;
@@ -1651,8 +1700,8 @@ mod getters {
         LinkPreviewOptions, LivePhoto, MaybeInaccessibleMessage, MediaAnimation, MediaAudio,
         MediaChecklist, MediaContact, MediaDocument, MediaGame, MediaKind, MediaLivePhoto,
         MediaLocation, MediaPaid, MediaPhoto, MediaPoll, MediaRichMessage, MediaSticker,
-        MediaStory, MediaText, MediaVenue, MediaVideo, MediaVideoNote, MediaVoice, Message,
-        MessageChannelChatCreated, MessageChatShared, MessageChecklistTasksAdded,
+        MediaStory, MediaText, MediaVenue, MediaVideo, MediaVideoNote, MediaVoice, MediaWidget,
+        Message, MessageChannelChatCreated, MessageChatShared, MessageChecklistTasksAdded,
         MessageChecklistTasksDone, MessageCommon, MessageConnectedWebsite, MessageDeleteChatPhoto,
         MessageDice, MessageDirectMessagePriceChanged, MessageEntity, MessageGroupChatCreated,
         MessageId, MessageInvoice, MessageLeftChatMember, MessageNewChatMembers,
@@ -1661,7 +1710,8 @@ mod getters {
         MessageSuggestedPostApprovalFailed, MessageSuggestedPostApproved,
         MessageSuggestedPostDeclined, MessageSuggestedPostPaid, MessageSuggestedPostRefunded,
         MessageSupergroupChatCreated, MessageUsersShared, MessageVideoChatParticipantsInvited,
-        PhotoSize, RichMessage, Story, TextQuote, User,
+        PaidMessagesWaived, PhotoSize, RichMessage, Story, TextQuote, TonWalletTransfer, User,
+        Widget,
     };
 
     use super::{
@@ -1672,9 +1722,10 @@ mod getters {
         MessageGeneralForumTopicUnhidden, MessageGiftInfo, MessageGiftUpgradeSent, MessageGiveaway,
         MessageGiveawayCompleted, MessageGiveawayCreated, MessageGiveawayWinners,
         MessageManagedBotCreated, MessageMessageAutoDeleteTimerChanged,
-        MessagePaidMessagePriceChanged, MessagePollOptionAdded, MessagePollOptionDeleted,
-        MessageUniqueGiftInfo, MessageVideoChatEnded, MessageVideoChatScheduled,
-        MessageVideoChatStarted, MessageWebAppData, MessageWriteAccessAllowed,
+        MessagePaidMessagePriceChanged, MessagePaidMessagesWaived, MessagePollOptionAdded,
+        MessagePollOptionDeleted, MessageTonWalletTransfer, MessageUniqueGiftInfo,
+        MessageVideoChatEnded, MessageVideoChatScheduled, MessageVideoChatStarted,
+        MessageWebAppData, MessageWriteAccessAllowed,
     };
 
     /// Getters for [Message] fields from [telegram docs].
@@ -1971,6 +2022,10 @@ mod getters {
                 | Common(MessageCommon {
                     media_kind: MediaKind::Voice(MediaVoice { caption_entities, .. }),
                     ..
+                })
+                | Common(MessageCommon {
+                    media_kind: MediaKind::Widget(MediaWidget { caption_entities, .. }),
+                    ..
                 }) => Some(caption_entities),
                 _ => None,
             }
@@ -1979,8 +2034,10 @@ mod getters {
         /// Returns `true` if the caption must be shown above the message media.
         ///
         /// Getter for [`MediaPhoto::show_caption_above_media`],
-        /// [`MediaVideo::show_caption_above_media`] and
-        /// [`MediaAnimation::show_caption_above_media`].
+        /// [`MediaVideo::show_caption_above_media`],
+        /// [`MediaAnimation::show_caption_above_media`],
+        /// [`MediaLivePhoto::show_caption_above_media`], and
+        /// [`MediaWidget::show_caption_above_media`].
         #[must_use]
         pub fn show_caption_above_media(&self) -> bool {
             self.common()
@@ -1988,7 +2045,8 @@ mod getters {
                     MediaKind::Animation(MediaAnimation { show_caption_above_media, .. })
                     | MediaKind::LivePhoto(MediaLivePhoto { show_caption_above_media, .. })
                     | MediaKind::Photo(MediaPhoto { show_caption_above_media, .. })
-                    | MediaKind::Video(MediaVideo { show_caption_above_media, .. }) => {
+                    | MediaKind::Video(MediaVideo { show_caption_above_media, .. })
+                    | MediaKind::Widget(MediaWidget { show_caption_above_media, .. }) => {
                         show_caption_above_media
                     }
                     MediaKind::Audio(_)
@@ -2040,6 +2098,7 @@ mod getters {
                     | MediaKind::Text(_)
                     | MediaKind::VideoNote(_)
                     | MediaKind::Voice(_)
+                    | MediaKind::Widget(_)
                     | MediaKind::Migration(_) => false,
                 })
                 .unwrap_or(false)
@@ -2181,6 +2240,18 @@ mod getters {
             }
         }
 
+        /// Returns this message's HTML widget, if present.
+        #[must_use]
+        pub fn widget(&self) -> Option<&Widget> {
+            match &self.kind {
+                Common(MessageCommon {
+                    media_kind: MediaKind::Widget(MediaWidget { widget, .. }),
+                    ..
+                }) => Some(widget),
+                _ => None,
+            }
+        }
+
         #[must_use]
         pub fn caption(&self) -> Option<&str> {
             match &self.kind {
@@ -2192,7 +2263,8 @@ mod getters {
                         | MediaKind::LivePhoto(MediaLivePhoto { caption, .. })
                         | MediaKind::Photo(MediaPhoto { caption, .. })
                         | MediaKind::Video(MediaVideo { caption, .. })
-                        | MediaKind::Voice(MediaVoice { caption, .. }),
+                        | MediaKind::Voice(MediaVoice { caption, .. })
+                        | MediaKind::Widget(MediaWidget { caption, .. }),
                     ..
                 }) => caption.as_ref().map(Deref::deref),
                 _ => None,
@@ -2861,6 +2933,26 @@ mod getters {
         }
 
         #[must_use]
+        pub fn paid_messages_waived(&self) -> Option<&PaidMessagesWaived> {
+            match &self.kind {
+                PaidMessagesWaived(MessagePaidMessagesWaived { paid_messages_waived }) => {
+                    Some(paid_messages_waived)
+                }
+                _ => None,
+            }
+        }
+
+        #[must_use]
+        pub fn ton_wallet_transfer(&self) -> Option<&TonWalletTransfer> {
+            match &self.kind {
+                TonWalletTransfer(MessageTonWalletTransfer { ton_wallet_transfer }) => {
+                    Some(ton_wallet_transfer)
+                }
+                _ => None,
+            }
+        }
+
+        #[must_use]
         pub fn reply_markup(&self) -> Option<&types::InlineKeyboardMarkup> {
             match &self.kind {
                 Common(MessageCommon { reply_markup, .. }) => reply_markup.as_ref(),
@@ -3048,6 +3140,36 @@ impl Message {
             url.set_query(Some(&format!("thread={}", thread_starter_msg_id.0)));
             url
         })
+    }
+
+    /// Produces a link to the forum topic containing this message in a private
+    /// chat with the bot (`https://t.me/<bot_username>/<message_thread_id>`).
+    ///
+    /// Returns `None` if this message is not in a private chat, has no
+    /// [`thread_id`](Self::thread_id), or `bot_username` is invalid.
+    #[must_use]
+    pub fn bot_topic_url(&self, bot_username: &str) -> Option<Url> {
+        if !self.chat.is_private() {
+            return None;
+        }
+        Self::bot_topic_url_of(bot_username, self.thread_id?)
+    }
+
+    /// Produces a link to a topic in a private chat with a bot
+    /// (`https://t.me/<bot_username>/<message_thread_id>`).
+    ///
+    /// Accepts `bot_username` with or without a leading `@`. Returns `None` if
+    /// `bot_username` is empty or invalid, or if `thread_id` is not positive.
+    #[must_use]
+    pub fn bot_topic_url_of(bot_username: &str, thread_id: ThreadId) -> Option<Url> {
+        let username = bot_username.strip_prefix('@').unwrap_or(bot_username);
+        if username.is_empty()
+            || !username.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
+            || thread_id.0 .0 <= 0
+        {
+            return None;
+        }
+        reqwest::Url::parse(&format!("https://t.me/{username}/{}", thread_id.0 .0)).ok()
     }
 
     /// Returns message entities that represent text formatting.
@@ -4833,7 +4955,7 @@ mod tests {
                 "message_id": 4004,
                 "chat": { "id": 100, "first_name": "Alice", "type": "private" },
                 "date": 1778200003,
-                "widget": { "html": "<b>x</b>" }
+                "future_content_type": { "value": 1 }
             }"#,
         )
         .unwrap();
@@ -4873,5 +4995,114 @@ mod tests {
         let removed_roundtrip: Message =
             from_str(&serde_json::to_string(&removed).unwrap()).unwrap();
         assert_eq!(removed, removed_roundtrip);
+    }
+
+    #[test]
+    fn bot_api_10_4_widget_paid_messages_waived_and_ton_wallet_transfer() {
+        use crate::types::{PaidMessagesWaived, TonWalletTransfer, WidgetId};
+
+        let widget_json = r#"{
+            "message_id": 6001,
+            "chat": { "id": 100, "first_name": "Alice", "type": "private" },
+            "date": 1787600000,
+            "widget": {
+                "id": "w-msg-1",
+                "width": 300,
+                "height": 180,
+                "html": "<div>Dash</div>",
+                "public_data": "p",
+                "chat_data": "c"
+            },
+            "caption": "Widget cap",
+            "caption_entities": [{ "type": "bold", "offset": 0, "length": 6 }],
+            "show_caption_above_media": true
+        }"#;
+        let widget_msg: Message = from_str(widget_json).unwrap();
+        assert_eq!(widget_msg.widget().unwrap().id, Some(WidgetId("w-msg-1".into())));
+        assert_eq!(widget_msg.caption(), Some("Widget cap"));
+        assert_eq!(widget_msg.caption_entities().map(|e| e.len()), Some(1));
+        assert!(widget_msg.show_caption_above_media());
+        assert_eq!(
+            from_str::<Message>(&serde_json::to_string(&widget_msg).unwrap()).unwrap(),
+            widget_msg
+        );
+
+        let waived_json = r#"{
+            "message_id": 6002,
+            "chat": { "id": 100, "first_name": "Alice", "type": "private" },
+            "date": 1787600001,
+            "paid_messages_waived": {}
+        }"#;
+        let waived_msg: Message = from_str(waived_json).unwrap();
+        assert_eq!(waived_msg.paid_messages_waived(), Some(&PaidMessagesWaived {}));
+        assert_eq!(
+            from_str::<Message>(&serde_json::to_string(&waived_msg).unwrap()).unwrap(),
+            waived_msg
+        );
+
+        let transfer_json = r#"{
+            "message_id": 6003,
+            "chat": { "id": 100, "first_name": "Alice", "type": "private" },
+            "date": 1787600002,
+            "ton_wallet_transfer": {
+                "transaction_id": "tx-9",
+                "peer_address": "UQD_PEER",
+                "amount": "1500000000",
+                "comment": "hi"
+            }
+        }"#;
+        let transfer_msg: Message = from_str(transfer_json).unwrap();
+        assert_eq!(
+            transfer_msg.ton_wallet_transfer(),
+            Some(&TonWalletTransfer {
+                transaction_id: "tx-9".into(),
+                peer_address: "UQD_PEER".into(),
+                amount: "1500000000".into(),
+                comment: Some("hi".into()),
+            })
+        );
+        assert_eq!(
+            from_str::<Message>(&serde_json::to_string(&transfer_msg).unwrap()).unwrap(),
+            transfer_msg
+        );
+    }
+
+    #[test]
+    fn bot_api_10_4_private_bot_topic_urls() {
+        use reqwest::Url;
+
+        let private_topic_msg: Message = from_str(
+            r#"{
+                "message_id": 6004,
+                "chat": { "id": 100, "first_name": "Alice", "type": "private" },
+                "date": 1787600003,
+                "message_thread_id": 42,
+                "text": "In topic"
+            }"#,
+        )
+        .unwrap();
+        assert_eq!(
+            private_topic_msg.bot_topic_url("MyExampleBot").as_ref().map(Url::as_str),
+            Some("https://t.me/MyExampleBot/42")
+        );
+        assert_eq!(
+            private_topic_msg.bot_topic_url("@MyExampleBot").as_ref().map(Url::as_str),
+            Some("https://t.me/MyExampleBot/42")
+        );
+        assert_eq!(private_topic_msg.bot_topic_url(""), None);
+        assert_eq!(private_topic_msg.bot_topic_url("bad/name"), None);
+
+        let group_topic_msg: Message = from_str(
+            r#"{
+                "message_id": 6005,
+                "chat": { "id": -1001, "title": "Group", "type": "supergroup" },
+                "date": 1787600004,
+                "message_thread_id": 42,
+                "text": "Group topic"
+            }"#,
+        )
+        .unwrap();
+        assert_eq!(group_topic_msg.bot_topic_url("MyExampleBot"), None);
+        assert_eq!(Message::bot_topic_url_of("MyExampleBot", ThreadId(MessageId(0))), None);
     }
 }

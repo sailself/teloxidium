@@ -213,6 +213,21 @@ pub trait Requester {
     where
         C: Into<ChatId>;
 
+    type SendWidget: Request<Payload = SendWidget, Err = Self::Err>;
+
+    /// For Telegram documentation see [`SendWidget`].
+    fn send_widget<C, H>(&self, chat_id: C, html: H) -> Self::SendWidget
+    where
+        C: Into<Recipient>,
+        H: Into<String>;
+
+    type SendSharedWidget: Request<Payload = SendSharedWidget, Err = Self::Err>;
+
+    /// For Telegram documentation see [`SendSharedWidget`].
+    fn send_shared_widget<C>(&self, chat_id: C, widget_id: WidgetId) -> Self::SendSharedWidget
+    where
+        C: Into<Recipient>;
+
     type AnswerChatJoinRequestQuery: Request<Payload = AnswerChatJoinRequestQuery, Err = Self::Err>;
 
     /// For Telegram documentation see [`AnswerChatJoinRequestQuery`].
@@ -1096,6 +1111,11 @@ pub trait Requester {
         result: InlineQueryResult,
     ) -> Self::AnswerGuestQuery;
 
+    type AnswerWidgetQuery: Request<Payload = AnswerWidgetQuery, Err = Self::Err>;
+
+    /// For Telegram documentation see [`AnswerWidgetQuery`].
+    fn answer_widget_query(&self, widget_query_id: WidgetQueryId) -> Self::AnswerWidgetQuery;
+
     type SavePreparedInlineMessage: Request<Payload = SavePreparedInlineMessage, Err = Self::Err>;
 
     /// For Telegram documentation see [`SavePreparedInlineMessage`].
@@ -1238,6 +1258,41 @@ pub trait Requester {
     ) -> Self::EditMessageReplyMarkupInline
     where
         I: Into<String>;
+
+    type EditMessageWidgetData: Request<Payload = EditMessageWidgetData, Err = Self::Err>;
+
+    /// For Telegram documentation see [`EditMessageWidgetData`].
+    fn edit_message_widget_data<C>(
+        &self,
+        chat_id: C,
+        message_id: MessageId,
+    ) -> Self::EditMessageWidgetData
+    where
+        C: Into<Recipient>;
+
+    type EditMessageWidgetDataInline: Request<
+        Payload = EditMessageWidgetDataInline,
+        Err = Self::Err,
+    >;
+
+    /// For Telegram documentation see [`EditMessageWidgetDataInline`].
+    fn edit_message_widget_data_inline<I>(
+        &self,
+        inline_message_id: I,
+    ) -> Self::EditMessageWidgetDataInline
+    where
+        I: Into<String>;
+
+    type EditSharedWidgetData: Request<Payload = EditSharedWidgetData, Err = Self::Err>;
+
+    /// For Telegram documentation see [`EditSharedWidgetData`].
+    fn edit_shared_widget_data<P>(
+        &self,
+        widget_id: WidgetId,
+        public_data: P,
+    ) -> Self::EditSharedWidgetData
+    where
+        P: Into<String>;
 
     type StopPoll: Request<Payload = StopPoll, Err = Self::Err>;
 
@@ -1524,6 +1579,18 @@ pub trait Requester {
     /// For Telegram documentation see [`GetUserGifts`].
     fn get_user_gifts(&self, user_id: UserId) -> Self::GetUserGifts;
 
+    type GetUniqueGift: Request<Payload = GetUniqueGift, Err = Self::Err>;
+
+    /// For Telegram documentation see [`GetUniqueGift`].
+    fn get_unique_gift<N>(&self, name: N) -> Self::GetUniqueGift
+    where
+        N: Into<String>;
+
+    type GetChatShareThemeBackdrops: Request<Payload = GetChatShareThemeBackdrops, Err = Self::Err>;
+
+    /// For Telegram documentation see [`GetChatShareThemeBackdrops`].
+    fn get_chat_share_theme_backdrops(&self) -> Self::GetChatShareThemeBackdrops;
+
     type GetChatGifts: Request<Payload = GetChatGifts, Err = Self::Err>;
 
     /// For Telegram documentation see [`GetChatGifts`].
@@ -1690,6 +1757,15 @@ pub trait Requester {
         business_connection_id: BusinessConnectionId,
         owned_gift_id: OwnedGiftId,
     ) -> Self::ConvertGiftToStars;
+
+    type DeleteBusinessAccountGift: Request<Payload = DeleteBusinessAccountGift, Err = Self::Err>;
+
+    /// For Telegram documentation see [`DeleteBusinessAccountGift`].
+    fn delete_business_account_gift(
+        &self,
+        business_connection_id: BusinessConnectionId,
+        owned_gift_id: OwnedGiftId,
+    ) -> Self::DeleteBusinessAccountGift;
 
     type UpgradeGift: Request<Payload = UpgradeGift, Err = Self::Err>;
 
@@ -1918,6 +1994,8 @@ macro_rules! forward_all {
             copy_messages,
             send_message,
             send_rich_message,
+            send_widget,
+            send_shared_widget,
             send_rich_message_draft,
             answer_chat_join_request_query,
             send_chat_join_request_web_app,
@@ -2016,6 +2094,7 @@ macro_rules! forward_all {
             answer_inline_query,
             answer_web_app_query,
             answer_guest_query,
+            answer_widget_query,
             save_prepared_inline_message,
             save_prepared_keyboard_button,
             get_managed_bot_token,
@@ -2031,6 +2110,9 @@ macro_rules! forward_all {
             edit_message_media_inline,
             edit_message_reply_markup,
             edit_message_reply_markup_inline,
+            edit_message_widget_data,
+            edit_message_widget_data_inline,
+            edit_shared_widget_data,
             stop_poll,
             approve_suggested_post,
             decline_suggested_post,
@@ -2058,6 +2140,8 @@ macro_rules! forward_all {
             set_sticker_keywords,
             set_sticker_mask_position,
             get_available_gifts,
+            get_unique_gift,
+            get_chat_share_theme_backdrops,
             send_gift,
             send_gift_chat,
             get_user_gifts,
@@ -2079,6 +2163,7 @@ macro_rules! forward_all {
             transfer_business_account_stars,
             get_business_account_gifts,
             convert_gift_to_stars,
+            delete_business_account_gift,
             upgrade_gift,
             transfer_gift,
             post_story,

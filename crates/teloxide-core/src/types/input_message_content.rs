@@ -2,7 +2,8 @@ use reqwest::Url;
 use serde::{Deserialize, Serialize};
 
 use crate::types::{
-    InputRichMessageContent, LabeledPrice, LinkPreviewOptions, LivePeriod, MessageEntity, ParseMode,
+    InputRichMessageContent, LabeledPrice, LinkPreviewOptions, LivePeriod, MessageEntity,
+    ParseMode, WidgetId,
 };
 
 /// This object represents the content of a message to be sent as a result of an
@@ -14,6 +15,8 @@ use crate::types::{
 #[serde(untagged)]
 pub enum InputMessageContent {
     RichMessage(InputRichMessageContent),
+    Widget(InputWidgetMessageContent),
+    SharedWidget(InputSharedWidgetMessageContent),
     Text(InputMessageContentText),
     Venue(InputMessageContentVenue),
     Location(InputMessageContentLocation),
@@ -593,6 +596,246 @@ impl InputMessageContentInvoice {
     }
 }
 
+/// Represents the content of a message with an HTML widget to be sent as the
+/// result of an inline query.
+///
+/// [The official docs](https://core.telegram.org/bots/api#inputwidgetmessagecontent).
+#[serde_with::skip_serializing_none]
+#[derive(Clone, Debug, Eq, Hash, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(schemars::JsonSchema))]
+pub struct InputWidgetMessageContent {
+    /// HTML code of the widget, 1-32768 bytes. The code must not exceed 4096
+    /// bytes when compressed by zlib with the maximum compression level.
+    pub html: String,
+
+    /// Width of the widget in logical pixels; omit if the widget must occupy
+    /// the whole width of the message bubble.
+    pub width: Option<u32>,
+
+    /// Height of the widget in logical pixels; omit if the height of the widget
+    /// isn't fixed.
+    pub height: Option<u32>,
+
+    /// Public data of the widget, 0-1024 bytes, which will be available
+    /// wherever the widget is shown.
+    pub public_data: Option<String>,
+
+    /// Data of the widget, which is specific to the message, 0-1024 bytes.
+    pub chat_data: Option<String>,
+
+    /// Widget caption, 0-1024 characters after entities parsing.
+    pub caption: Option<String>,
+
+    /// Mode for parsing entities in the widget caption.
+    pub parse_mode: Option<ParseMode>,
+
+    /// List of special entities that appear in the caption, which can be
+    /// specified instead of `parse_mode`.
+    pub caption_entities: Option<Vec<MessageEntity>>,
+
+    /// Pass `true` if the caption must be shown above the widget.
+    pub show_caption_above_media: Option<bool>,
+
+    /// Pass `true` to allow the widget to send queries to the bot.
+    pub allow_queries: Option<bool>,
+
+    /// Pass `true` to create a shared widget.
+    pub is_shared: Option<bool>,
+}
+
+impl InputWidgetMessageContent {
+    /// Creates a new [`InputWidgetMessageContent`].
+    #[must_use]
+    pub fn new<S>(html: S) -> Self
+    where
+        S: Into<String>,
+    {
+        Self {
+            html: html.into(),
+            width: None,
+            height: None,
+            public_data: None,
+            chat_data: None,
+            caption: None,
+            parse_mode: None,
+            caption_entities: None,
+            show_caption_above_media: None,
+            allow_queries: None,
+            is_shared: None,
+        }
+    }
+
+    #[must_use]
+    pub fn html<S>(mut self, val: S) -> Self
+    where
+        S: Into<String>,
+    {
+        self.html = val.into();
+        self
+    }
+
+    #[must_use]
+    pub const fn width(mut self, val: u32) -> Self {
+        self.width = Some(val);
+        self
+    }
+
+    #[must_use]
+    pub const fn height(mut self, val: u32) -> Self {
+        self.height = Some(val);
+        self
+    }
+
+    #[must_use]
+    pub fn public_data<S>(mut self, val: S) -> Self
+    where
+        S: Into<String>,
+    {
+        self.public_data = Some(val.into());
+        self
+    }
+
+    #[must_use]
+    pub fn chat_data<S>(mut self, val: S) -> Self
+    where
+        S: Into<String>,
+    {
+        self.chat_data = Some(val.into());
+        self
+    }
+
+    #[must_use]
+    pub fn caption<S>(mut self, val: S) -> Self
+    where
+        S: Into<String>,
+    {
+        self.caption = Some(val.into());
+        self
+    }
+
+    #[must_use]
+    pub const fn parse_mode(mut self, val: ParseMode) -> Self {
+        self.parse_mode = Some(val);
+        self
+    }
+
+    #[must_use]
+    pub fn caption_entities<C>(mut self, val: C) -> Self
+    where
+        C: IntoIterator<Item = MessageEntity>,
+    {
+        self.caption_entities = Some(val.into_iter().collect());
+        self
+    }
+
+    #[must_use]
+    pub const fn show_caption_above_media(mut self, val: bool) -> Self {
+        self.show_caption_above_media = Some(val);
+        self
+    }
+
+    #[must_use]
+    pub const fn allow_queries(mut self, val: bool) -> Self {
+        self.allow_queries = Some(val);
+        self
+    }
+
+    #[allow(clippy::wrong_self_convention)]
+    #[must_use]
+    pub const fn is_shared(mut self, val: bool) -> Self {
+        self.is_shared = Some(val);
+        self
+    }
+}
+
+/// Represents the content of a message with a shared widget to be sent as the
+/// result of an inline query.
+///
+/// [The official docs](https://core.telegram.org/bots/api#inputsharedwidgetmessagecontent).
+#[serde_with::skip_serializing_none]
+#[derive(Clone, Debug, Eq, Hash, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(schemars::JsonSchema))]
+pub struct InputSharedWidgetMessageContent {
+    /// Unique identifier of the shared widget created by the bot.
+    pub widget_id: WidgetId,
+
+    /// Data of the widget, which is specific to the message, 0-1024 bytes.
+    pub chat_data: Option<String>,
+
+    /// Widget caption, 0-1024 characters after entities parsing.
+    pub caption: Option<String>,
+
+    /// Mode for parsing entities in the widget caption.
+    pub parse_mode: Option<ParseMode>,
+
+    /// List of special entities that appear in the caption, which can be
+    /// specified instead of `parse_mode`.
+    pub caption_entities: Option<Vec<MessageEntity>>,
+
+    /// Pass `true` if the caption must be shown above the widget.
+    pub show_caption_above_media: Option<bool>,
+}
+
+impl InputSharedWidgetMessageContent {
+    /// Creates a new [`InputSharedWidgetMessageContent`].
+    #[must_use]
+    pub fn new(widget_id: WidgetId) -> Self {
+        Self {
+            widget_id,
+            chat_data: None,
+            caption: None,
+            parse_mode: None,
+            caption_entities: None,
+            show_caption_above_media: None,
+        }
+    }
+
+    #[must_use]
+    pub fn widget_id(mut self, val: WidgetId) -> Self {
+        self.widget_id = val;
+        self
+    }
+
+    #[must_use]
+    pub fn chat_data<S>(mut self, val: S) -> Self
+    where
+        S: Into<String>,
+    {
+        self.chat_data = Some(val.into());
+        self
+    }
+
+    #[must_use]
+    pub fn caption<S>(mut self, val: S) -> Self
+    where
+        S: Into<String>,
+    {
+        self.caption = Some(val.into());
+        self
+    }
+
+    #[must_use]
+    pub const fn parse_mode(mut self, val: ParseMode) -> Self {
+        self.parse_mode = Some(val);
+        self
+    }
+
+    #[must_use]
+    pub fn caption_entities<C>(mut self, val: C) -> Self
+    where
+        C: IntoIterator<Item = MessageEntity>,
+    {
+        self.caption_entities = Some(val.into_iter().collect());
+        self
+    }
+
+    #[must_use]
+    pub const fn show_caption_above_media(mut self, val: bool) -> Self {
+        self.show_caption_above_media = Some(val);
+        self
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -692,5 +935,29 @@ mod tests {
             serde_json::from_value(venue_json.clone()).unwrap();
         assert!(matches!(decoded_venue, InputMessageContent::Venue(_)));
         assert_eq!(serde_json::to_value(&decoded_venue).unwrap(), venue_json);
+    }
+
+    #[test]
+    fn widget_and_shared_widget_precedence_and_roundtrip() {
+        let widget_json = serde_json::json!({
+            "html": "<b>Hi</b>",
+            "width": 200,
+            "height": 120,
+            "public_data": "pub",
+            "chat_data": "chat"
+        });
+        let decoded_widget: InputMessageContent =
+            serde_json::from_value(widget_json.clone()).unwrap();
+        assert!(matches!(decoded_widget, InputMessageContent::Widget(_)));
+        assert_eq!(serde_json::to_value(&decoded_widget).unwrap(), widget_json);
+
+        let shared_json = serde_json::json!({
+            "widget_id": "w-123",
+            "chat_data": "local"
+        });
+        let decoded_shared: InputMessageContent =
+            serde_json::from_value(shared_json.clone()).unwrap();
+        assert!(matches!(decoded_shared, InputMessageContent::SharedWidget(_)));
+        assert_eq!(serde_json::to_value(&decoded_shared).unwrap(), shared_json);
     }
 }

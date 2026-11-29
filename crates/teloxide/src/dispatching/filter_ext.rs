@@ -95,6 +95,7 @@ define_message_ext! {
     (filter_video, Message::video),
     (filter_video_note, Message::video_note),
     (filter_voice, Message::voice),
+    (filter_widget, Message::widget),
     (filter_migration, Message::chat_migration),
     (filter_migration_from, Message::migrate_from_chat_id),
     (filter_migration_to, Message::migrate_to_chat_id),
@@ -135,6 +136,8 @@ define_message_ext! {
     (filter_giveaway_created, Message::giveaway_created),
     (filter_giveaway_winners, Message::giveaway_winners),
     (filter_paid_message_price_changed, Message::paid_message_price_changed),
+    (filter_paid_messages_waived, Message::paid_messages_waived),
+    (filter_ton_wallet_transfer, Message::ton_wallet_transfer),
     (filter_suggested_post_approved, Message::suggested_post_approved),
     (filter_suggested_post_approval_failed, Message::suggested_post_approval_failed),
     (filter_suggested_post_declined, Message::suggested_post_declined),
@@ -189,6 +192,8 @@ define_update_ext! {
     (filter_inline_query, UpdateKind::InlineQuery, InlineQuery),
     (filter_chosen_inline_result, UpdateKind::ChosenInlineResult, ChosenInlineResult),
     (filter_callback_query, UpdateKind::CallbackQuery, CallbackQuery),
+    (filter_widget_query, UpdateKind::WidgetQuery, WidgetQuery),
+    (filter_shared_widget_query, UpdateKind::SharedWidgetQuery, SharedWidgetQuery),
     (filter_shipping_query, UpdateKind::ShippingQuery, ShippingQuery),
     (filter_pre_checkout_query, UpdateKind::PreCheckoutQuery, PreCheckoutQuery),
     (filter_purchased_paid_media, UpdateKind::PurchasedPaidMedia, PurchasedPaidMedia),
@@ -651,5 +656,118 @@ mod tests {
             ControlFlow::Break(345)
         ));
         assert!(matches!(joined_handler.dispatch(deps![joined_msg]).await, ControlFlow::Break(55)));
+    }
+
+    #[tokio::test]
+    async fn bot_api_10_4_filters_dispatch() {
+        let wq_update: Update = serde_json::from_str(
+            r#"{
+                "update_id": 70,
+                "widget_query": {
+                    "id": "wq-70",
+                    "from": { "id": 1, "is_bot": false, "first_name": "Ada" },
+                    "chat": { "id": 1, "first_name": "Ada", "type": "private" },
+                    "message_id": 10,
+                    "chat_instance": "ci",
+                    "type": { "type": "data" },
+                    "data": "go"
+                }
+            }"#,
+        )
+        .unwrap();
+        let swq_update: Update = serde_json::from_str(
+            r#"{
+                "update_id": 71,
+                "shared_widget_query": {
+                    "id": "wq-71",
+                    "from": { "id": 2, "is_bot": false, "first_name": "Bob" },
+                    "type": { "type": "data" },
+                    "data": "shared",
+                    "widget_id": "w-71"
+                }
+            }"#,
+        )
+        .unwrap();
+        let widget_msg: Update = serde_json::from_str(
+            r#"{
+                "update_id": 72,
+                "message": {
+                    "message_id": 72,
+                    "chat": { "id": 1, "first_name": "Ada", "type": "private" },
+                    "date": 1787600000,
+                    "widget": { "html": "<b>W</b>" }
+                }
+            }"#,
+        )
+        .unwrap();
+        let waived_msg: Update = serde_json::from_str(
+            r#"{
+                "update_id": 73,
+                "message": {
+                    "message_id": 73,
+                    "chat": { "id": 1, "first_name": "Ada", "type": "private" },
+                    "date": 1787600001,
+                    "paid_messages_waived": {}
+                }
+            }"#,
+        )
+        .unwrap();
+        let transfer_msg: Update = serde_json::from_str(
+            r#"{
+                "update_id": 74,
+                "message": {
+                    "message_id": 74,
+                    "chat": { "id": 1, "first_name": "Ada", "type": "private" },
+                    "date": 1787600002,
+                    "ton_wallet_transfer": {
+                        "transaction_id": "tx-74",
+                        "peer_address": "UQD",
+                        "amount": "42"
+                    }
+                }
+            }"#,
+        )
+        .unwrap();
+
+        let wq_handler = dptree::entry().branch(
+            Update::filter_widget_query()
+                .endpoint(|q: crate::types::WidgetQuery| async move { q.data }),
+        );
+        let swq_handler = dptree::entry().branch(
+            Update::filter_shared_widget_query()
+                .endpoint(|q: crate::types::SharedWidgetQuery| async move { q.widget_id.0 }),
+        );
+        let widget_handler = dptree::entry().branch(Update::filter_message().chain(
+            Message::filter_widget().endpoint(|w: crate::types::Widget| async move { w.html }),
+        ));
+        let waived_handler = dptree::entry().branch(
+            Update::filter_message().chain(
+                Message::filter_paid_messages_waived()
+                    .endpoint(|_: crate::types::PaidMessagesWaived| async move { true }),
+            ),
+        );
+        let transfer_handler = dptree::entry().branch(
+            Update::filter_message()
+                .chain(Message::filter_ton_wallet_transfer().endpoint(
+                    |t: crate::types::TonWalletTransfer| async move { t.transaction_id },
+                )),
+        );
+
+        assert!(
+            matches!(wq_handler.dispatch(deps![wq_update]).await, ControlFlow::Break(ref d) if d == "go")
+        );
+        assert!(
+            matches!(swq_handler.dispatch(deps![swq_update]).await, ControlFlow::Break(ref id) if id == "w-71")
+        );
+        assert!(
+            matches!(widget_handler.dispatch(deps![widget_msg]).await, ControlFlow::Break(ref h) if h == "<b>W</b>")
+        );
+        assert!(matches!(
+            waived_handler.dispatch(deps![waived_msg]).await,
+            ControlFlow::Break(true)
+        ));
+        assert!(
+            matches!(transfer_handler.dispatch(deps![transfer_msg]).await, ControlFlow::Break(ref tx) if tx == "tx-74")
+        );
     }
 }

@@ -4,8 +4,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::types::{
     AcceptedGiftTypes, Audio, Birthdate, BusinessIntro, BusinessLocation, BusinessOpeningHours,
-    Chat, ChatId, ChatLocation, ChatPermissions, ChatPhoto, Message, ReactionType, Seconds,
-    UniqueGiftColors, User, UserRating,
+    Chat, ChatId, ChatLocation, ChatPermissions, ChatPhoto, ChatShareTheme, Message, ReactionType,
+    Seconds, TonWalletCard, UniqueGiftColors, User, UserRating,
 };
 
 /// Custom emoji identifier.
@@ -116,6 +116,11 @@ pub struct ChatFullInfo {
 
     /// The community to which the chat belongs.
     pub community: Option<crate::types::Community>,
+
+    /// For private chats, supergroups and channels, the theme of the screen
+    /// for sharing a link to the user or the chat; `None` if the default
+    /// theme is used.
+    pub share_theme: Option<ChatShareTheme>,
 }
 
 #[serde_with::skip_serializing_none]
@@ -208,6 +213,10 @@ pub struct ChatFullInfoPrivate {
     /// For private chats with business accounts, the opening hours of the
     /// business.
     pub business_opening_hours: Option<BusinessOpeningHours>,
+
+    /// For private chats, the TON wallet card of the user, which is shown on
+    /// their profile page.
+    pub ton_wallet_card: Option<TonWalletCard>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -641,6 +650,16 @@ impl ChatFullInfo {
         }
     }
 
+    /// For private chats, the TON wallet card of the user, which is shown on
+    /// their profile page.
+    #[must_use]
+    pub fn ton_wallet_card(&self) -> Option<&TonWalletCard> {
+        match &self.kind {
+            ChatFullInfoKind::Private(this) => this.ton_wallet_card.as_ref(),
+            _ => None,
+        }
+    }
+
     /// Returns all users that are "contained" in this `Chat`
     /// structure.
     ///
@@ -654,7 +673,8 @@ impl ChatFullInfo {
 
 mod serde_helper {
     use crate::types::{
-        Audio, Birthdate, BusinessIntro, BusinessLocation, BusinessOpeningHours, Chat, UserRating,
+        Audio, Birthdate, BusinessIntro, BusinessLocation, BusinessOpeningHours, Chat,
+        TonWalletCard, UserRating,
     };
     use serde::{Deserialize, Serialize};
 
@@ -688,6 +708,7 @@ mod serde_helper {
         business_intro: Option<BusinessIntro>,
         business_location: Option<BusinessLocation>,
         business_opening_hours: Option<BusinessOpeningHours>,
+        ton_wallet_card: Option<TonWalletCard>,
     }
 
     impl From<ChatPrivateFullInfo> for super::ChatFullInfoPrivate {
@@ -707,6 +728,7 @@ mod serde_helper {
                 business_intro,
                 business_location,
                 business_opening_hours,
+                ton_wallet_card,
             }: ChatPrivateFullInfo,
         ) -> Self {
             Self {
@@ -723,6 +745,7 @@ mod serde_helper {
                 business_intro,
                 business_location,
                 business_opening_hours,
+                ton_wallet_card,
             }
         }
     }
@@ -743,6 +766,7 @@ mod serde_helper {
                 business_intro,
                 business_location,
                 business_opening_hours,
+                ton_wallet_card,
             }: super::ChatFullInfoPrivate,
         ) -> Self {
             Self {
@@ -760,6 +784,7 @@ mod serde_helper {
                 business_intro,
                 business_location,
                 business_opening_hours,
+                ton_wallet_card,
             }
         }
     }
@@ -811,6 +836,7 @@ mod tests {
             paid_message_star_count: None,
             guard_bot: None,
             community: None,
+            share_theme: None,
         };
         let actual = from_str(
             r#"{
@@ -855,6 +881,7 @@ mod tests {
                 business_intro: None,
                 business_location: None,
                 business_opening_hours: None,
+                ton_wallet_card: None,
             })),
             photo: None,
             pinned_message: None,
@@ -880,6 +907,7 @@ mod tests {
             paid_message_star_count: None,
             guard_bot: None,
             community: None,
+            share_theme: None,
         };
         eprintln!("{}", to_string(&chat).unwrap());
         assert_eq!(
@@ -922,6 +950,7 @@ mod tests {
                 business_intro: None,
                 business_location: None,
                 business_opening_hours: None,
+                ton_wallet_card: None,
             })),
             photo: None,
             pinned_message: None,
@@ -947,6 +976,7 @@ mod tests {
             paid_message_star_count: None,
             guard_bot: None,
             community: None,
+            share_theme: None,
         };
 
         let json = to_string(&chat).unwrap();
@@ -1092,5 +1122,64 @@ mod tests {
     #[test]
     fn private_chat_de_wrong_type_field() {
         assert!(from_str::<ChatFullInfo>(r#"{"id":0,"type":"WRONG"}"#).is_err());
+    }
+
+    #[test]
+    fn bot_api_10_4_share_theme_and_ton_wallet_card() {
+        use crate::types::{ChatShareTheme, ChatShareThemeEmoji, EmojiType, EmojiTypeEmoji};
+
+        let private_json = r#"{
+            "id": 700,
+            "type": "private",
+            "accent_color_id": 0,
+            "max_reaction_count": 5,
+            "accepted_gift_types": {
+                "unlimited_gifts": false,
+                "limited_gifts": false,
+                "unique_gifts": false,
+                "premium_subscription": false,
+                "gifts_from_channels": false
+            },
+            "share_theme": {
+                "type": "emoji",
+                "emojis": [{ "type": "emoji", "emoji": "⚡" }],
+                "background_backdrop_id": 3
+            },
+            "ton_wallet_card": {
+                "address": "UQD_ABC",
+                "amount": "100",
+                "stickers": []
+            }
+        }"#;
+        let full: ChatFullInfo = from_str(private_json).unwrap();
+        assert_eq!(
+            full.share_theme,
+            Some(ChatShareTheme::Emoji(ChatShareThemeEmoji {
+                emojis: vec![EmojiType::Emoji(EmojiTypeEmoji { emoji: "⚡".into() })],
+                background_backdrop_id: Some(3),
+            }))
+        );
+        assert_eq!(full.ton_wallet_card().unwrap().address, "UQD_ABC");
+        let roundtrip: ChatFullInfo = from_str(&to_string(&full).unwrap()).unwrap();
+        assert_eq!(roundtrip, full);
+
+        let minimal: ChatFullInfo = from_str(
+            r#"{
+                "id": 701,
+                "type": "private",
+                "accent_color_id": 0,
+                "max_reaction_count": 5,
+                "accepted_gift_types": {
+                    "unlimited_gifts": false,
+                    "limited_gifts": false,
+                    "unique_gifts": false,
+                    "premium_subscription": false,
+                    "gifts_from_channels": false
+                }
+            }"#,
+        )
+        .unwrap();
+        assert_eq!(minimal.share_theme, None);
+        assert_eq!(minimal.ton_wallet_card(), None);
     }
 }
