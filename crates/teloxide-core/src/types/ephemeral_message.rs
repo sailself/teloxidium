@@ -37,9 +37,12 @@ impl EphemeralMessageParameters {
     }
 
     /// Sends an ephemeral reply to the user who pressed the button.
-    /// Telegram ignores the send request's chat ID in this mode.
-    /// The callback query must still be acknowledged via
-    /// `answer_callback_query`.
+    ///
+    /// Telegram ignores the send request's `chat_id` when `receiver_user_id`
+    /// is omitted (since Bot API 10.4), so callers handling an inline-message
+    /// callback without a chat may pass any placeholder `ChatId` (such as
+    /// `ChatId(0)` or `query.from.id.into()`). The callback query must still be
+    /// acknowledged via `answer_callback_query`.
     #[must_use]
     pub fn for_callback(callback_query_id: CallbackQueryId) -> Self {
         Self {

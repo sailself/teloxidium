@@ -10,7 +10,8 @@ use crate::{
         EditMessageMediaInline, EditMessageText, EditMessageTextInline, EditStory,
         GiftPremiumSubscription, PostStory, SavePreparedInlineMessage, SendAnimation, SendAudio,
         SendChecklist, SendDocument, SendGift, SendGiftChat, SendLivePhoto, SendMediaGroup,
-        SendMessage, SendMessageDraft, SendPaidMedia, SendPhoto, SendPoll, SendVideo, SendVoice,
+        SendMessage, SendMessageDraft, SendPaidMedia, SendPhoto, SendPoll, SendSharedWidget,
+        SendVideo, SendVoice, SendWidget,
     },
     prelude::Requester,
     requests::{HasPayload, Output, Request},
@@ -169,6 +170,8 @@ where
     B::GiftPremiumSubscription: Clone,
     B::SendGift: Clone,
     B::SendGiftChat: Clone,
+    B::SendWidget: Clone,
+    B::SendSharedWidget: Clone,
 {
     type Err = B::Err;
 
@@ -206,6 +209,8 @@ where
         gift_premium_subscription,
         send_gift,
         send_gift_chat,
+        send_widget,
+        send_shared_widget,
         => f, fty
     }
 
@@ -286,6 +291,7 @@ where
         unhide_general_forum_topic,
         unpin_all_general_forum_topic_messages,
         answer_callback_query,
+        answer_widget_query,
         get_user_chat_boosts,
         set_my_commands,
         get_business_connection,
@@ -311,6 +317,9 @@ where
         get_user_personal_chat_messages,
         edit_message_reply_markup,
         edit_message_reply_markup_inline,
+        edit_message_widget_data,
+        edit_message_widget_data_inline,
+        edit_shared_widget_data,
         stop_poll,
         approve_suggested_post,
         decline_suggested_post,
@@ -335,6 +344,8 @@ where
         set_sticker_keywords,
         set_sticker_mask_position,
         get_available_gifts,
+        get_unique_gift,
+        get_chat_share_theme_backdrops,
         get_user_gifts,
         get_chat_gifts,
         verify_user,
@@ -353,6 +364,7 @@ where
         transfer_business_account_stars,
         get_business_account_gifts,
         convert_gift_to_stars,
+        delete_business_account_gift,
         upgrade_gift,
         transfer_gift,
         delete_story,
@@ -556,6 +568,53 @@ impl VisitParseModes for SendChecklist {
     }
 }
 
+impl VisitParseModes for SendWidget {
+    fn visit_parse_modes(&mut self, mut visitor: impl FnMut(&mut Option<ParseMode>)) {
+        if self.caption.as_deref().is_some_and(|c| !c.is_empty()) && self.caption_entities.is_none()
+        {
+            visitor(&mut self.parse_mode);
+        }
+    }
+}
+
+impl VisitParseModes for SendSharedWidget {
+    fn visit_parse_modes(&mut self, mut visitor: impl FnMut(&mut Option<ParseMode>)) {
+        if self.caption.as_deref().is_some_and(|c| !c.is_empty()) && self.caption_entities.is_none()
+        {
+            visitor(&mut self.parse_mode);
+        }
+    }
+}
+
+fn visit_parse_modes_in_input_message_content(
+    content: &mut InputMessageContent,
+    visitor: &mut impl FnMut(&mut Option<ParseMode>),
+) {
+    match content {
+        InputMessageContent::Text(t) => {
+            if t.entities.is_none() {
+                visitor(&mut t.parse_mode);
+            }
+        }
+        InputMessageContent::Widget(w) => {
+            if w.caption.as_deref().is_some_and(|c| !c.is_empty()) && w.caption_entities.is_none() {
+                visitor(&mut w.parse_mode);
+            }
+        }
+        InputMessageContent::SharedWidget(sw) => {
+            if sw.caption.as_deref().is_some_and(|c| !c.is_empty()) && sw.caption_entities.is_none()
+            {
+                visitor(&mut sw.parse_mode);
+            }
+        }
+        InputMessageContent::RichMessage(_)
+        | InputMessageContent::Venue(_)
+        | InputMessageContent::Location(_)
+        | InputMessageContent::Contact(_)
+        | InputMessageContent::Invoice(_) => {}
+    }
+}
+
 fn visit_parse_modes_in_inline_query_result(
     result: &mut InlineQueryResult,
     visitor: &mut impl FnMut(&mut Option<ParseMode>),
@@ -607,17 +666,13 @@ fn visit_parse_modes_in_inline_query_result(
             (Some(&mut r.parse_mode), r.caption_entities.is_some(), &mut r.input_message_content)
         }
 
-        // Can contain parse mode if `InputMessageContent::Text`
+        // Can contain `parse_mode` if `input_message_content` is text or captioned widget
         CachedSticker(r) => (None, true, &mut r.input_message_content),
         Contact(r) => (None, true, &mut r.input_message_content),
         Location(r) => (None, true, &mut r.input_message_content),
         Venue(r) => (None, true, &mut r.input_message_content),
         Article(r) => {
-            if let InputMessageContent::Text(t) = &mut r.input_message_content {
-                if t.entities.is_none() {
-                    visitor(&mut t.parse_mode);
-                }
-            }
+            visit_parse_modes_in_input_message_content(&mut r.input_message_content, visitor);
             return;
         }
 
@@ -630,10 +685,8 @@ fn visit_parse_modes_in_inline_query_result(
             visitor(parse_mode);
         }
     }
-    if let Some(InputMessageContent::Text(t)) = input_message_content {
-        if t.entities.is_none() {
-            visitor(&mut t.parse_mode);
-        }
+    if let Some(content) = input_message_content {
+        visit_parse_modes_in_input_message_content(content, visitor);
     }
 }
 
@@ -1341,6 +1394,103 @@ mod tests {
         match poll_req.payload_ref().options[0].media.as_ref().unwrap() {
             InputPollOptionMedia::Photo(p) => assert_eq!(p.parse_mode, None),
             other => panic!("unexpected opt media: {other:?}"),
+        }
+    }
+
+    #[test]
+    fn bot_api_10_4_default_parse_mode_on_widgets_verify_and_inline_content() {
+        use crate::{
+            payloads::{
+                SendSharedWidgetSetters, SendWidgetSetters, VerifyChatSetters, VerifyUserSetters,
+            },
+            types::{
+                GuestQueryId, InputSharedWidgetMessageContent, InputWidgetMessageContent, WidgetId,
+            },
+        };
+
+        let bot = DefaultParseMode::new(Bot::new("TOKEN"), ParseMode::Html);
+
+        let mut widget_default = bot.send_widget(ChatId(1), "<b>W</b>").caption("<i>Cap</i>");
+        widget_default.payload_mut().visit_parse_modes(|m| _ = m.get_or_insert(bot.parse_mode()));
+        assert_eq!(widget_default.payload_ref().parse_mode, Some(ParseMode::Html));
+
+        let mut widget_entities = bot
+            .send_widget(ChatId(1), "<b>W</b>")
+            .caption("Cap")
+            .caption_entities([MessageEntity::bold(0, 3)]);
+        widget_entities.payload_mut().visit_parse_modes(|m| _ = m.get_or_insert(bot.parse_mode()));
+        assert_eq!(widget_entities.payload_ref().parse_mode, None);
+
+        let mut shared_default =
+            bot.send_shared_widget(ChatId(1), WidgetId("w-1".into())).caption("<b>S</b>");
+        shared_default.payload_mut().visit_parse_modes(|m| _ = m.get_or_insert(bot.parse_mode()));
+        assert_eq!(shared_default.payload_ref().parse_mode, Some(ParseMode::Html));
+
+        // Verification requests do not inherit `DefaultParseMode` so existing
+        // plain-text descriptions (e.g. `"Acme Inc."`) keep working without escaping.
+        let verify_user_plain = bot.verify_user(UserId(1)).custom_description("Acme Inc.");
+        assert_eq!(verify_user_plain.payload_ref().custom_description_parse_mode, None);
+
+        let verify_chat_explicit = bot
+            .verify_chat(ChatId(1))
+            .custom_description("[Site](https://example.org)")
+            .custom_description_parse_mode(ParseMode::MarkdownV2);
+        assert_eq!(
+            verify_chat_explicit.payload_ref().custom_description_parse_mode,
+            Some(ParseMode::MarkdownV2)
+        );
+
+        let mut guest_widget = bot.answer_guest_query(
+            GuestQueryId::from("gq-w"),
+            InlineQueryResult::Article(InlineQueryResultArticle::new(
+                "w1",
+                "Widget",
+                InputMessageContent::Widget(InputWidgetMessageContent {
+                    html: "<b>Hi</b>".into(),
+                    width: None,
+                    height: None,
+                    public_data: None,
+                    chat_data: None,
+                    caption: Some("<b>Cap</b>".into()),
+                    parse_mode: None,
+                    caption_entities: None,
+                    show_caption_above_media: None,
+                    allow_queries: None,
+                    is_shared: None,
+                }),
+            )),
+        );
+        guest_widget.payload_mut().visit_parse_modes(|m| _ = m.get_or_insert(bot.parse_mode()));
+        match &guest_widget.payload_ref().result {
+            InlineQueryResult::Article(a) => match &a.input_message_content {
+                InputMessageContent::Widget(w) => assert_eq!(w.parse_mode, Some(ParseMode::Html)),
+                other => panic!("unexpected content: {other:?}"),
+            },
+            other => panic!("unexpected result: {other:?}"),
+        }
+
+        let mut guest_shared = bot.answer_guest_query(
+            GuestQueryId::from("gq-sw"),
+            InlineQueryResult::Article(InlineQueryResultArticle::new(
+                "sw1",
+                "SharedWidget",
+                InputMessageContent::SharedWidget(InputSharedWidgetMessageContent {
+                    widget_id: WidgetId("w-1".into()),
+                    chat_data: None,
+                    caption: Some("Cap".into()),
+                    parse_mode: None,
+                    caption_entities: Some(vec![MessageEntity::bold(0, 3)]),
+                    show_caption_above_media: None,
+                }),
+            )),
+        );
+        guest_shared.payload_mut().visit_parse_modes(|m| _ = m.get_or_insert(bot.parse_mode()));
+        match &guest_shared.payload_ref().result {
+            InlineQueryResult::Article(a) => match &a.input_message_content {
+                InputMessageContent::SharedWidget(sw) => assert_eq!(sw.parse_mode, None),
+                other => panic!("unexpected content: {other:?}"),
+            },
+            other => panic!("unexpected result: {other:?}"),
         }
     }
 }

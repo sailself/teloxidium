@@ -11,7 +11,7 @@ use crate::types::{CustomEmojiId, RichMessageButton, User};
 /// nodes, or a typed [`RichTextFormatted`] node.
 ///
 /// [The official docs](https://core.telegram.org/bots/api#richtext).
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, From)]
+#[derive(Clone, Debug, Eq, Hash, PartialEq, Serialize, Deserialize, From)]
 #[cfg_attr(test, derive(schemars::JsonSchema))]
 #[serde(untagged)]
 pub enum RichText {
@@ -37,7 +37,7 @@ impl From<RichTextFormatted> for RichText {
 }
 
 /// Typed rich text formatting objects inside [`RichText`].
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Eq, Hash, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(schemars::JsonSchema))]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum RichTextFormatted {
@@ -58,6 +58,7 @@ pub enum RichTextFormatted {
     EmailAddress(RichTextEmailAddress),
     PhoneNumber(RichTextPhoneNumber),
     BankCardNumber(RichTextBankCardNumber),
+    TonAddress(RichTextTonAddress),
     Mention(RichTextMention),
     Hashtag(RichTextHashtag),
     Cashtag(RichTextCashtag),
@@ -72,7 +73,7 @@ pub enum RichTextFormatted {
 /// An inline button inside [`RichText`].
 ///
 /// [The official docs](https://core.telegram.org/bots/api#richtextbutton).
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Eq, Hash, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(schemars::JsonSchema))]
 pub struct RichTextButton {
     /// The button.
@@ -82,7 +83,7 @@ pub struct RichTextButton {
 /// A bold text.
 ///
 /// [The official docs](https://core.telegram.org/bots/api#richtextbold).
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Eq, Hash, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(schemars::JsonSchema))]
 pub struct RichTextBold {
     /// The text.
@@ -92,7 +93,7 @@ pub struct RichTextBold {
 /// An italicized text.
 ///
 /// [The official docs](https://core.telegram.org/bots/api#richtextitalic).
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Eq, Hash, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(schemars::JsonSchema))]
 pub struct RichTextItalic {
     /// The text.
@@ -102,7 +103,7 @@ pub struct RichTextItalic {
 /// An underlined text.
 ///
 /// [The official docs](https://core.telegram.org/bots/api#richtextunderline).
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Eq, Hash, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(schemars::JsonSchema))]
 pub struct RichTextUnderline {
     /// The text.
@@ -112,7 +113,7 @@ pub struct RichTextUnderline {
 /// A strikethrough text.
 ///
 /// [The official docs](https://core.telegram.org/bots/api#richtextstrikethrough).
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Eq, Hash, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(schemars::JsonSchema))]
 pub struct RichTextStrikethrough {
     /// The text.
@@ -122,7 +123,7 @@ pub struct RichTextStrikethrough {
 /// A text covered by a spoiler.
 ///
 /// [The official docs](https://core.telegram.org/bots/api#richtextspoiler).
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Eq, Hash, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(schemars::JsonSchema))]
 pub struct RichTextSpoiler {
     /// The text.
@@ -132,7 +133,7 @@ pub struct RichTextSpoiler {
 /// Formatted date and time.
 ///
 /// [The official docs](https://core.telegram.org/bots/api#richtextdatetime).
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Eq, Hash, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(schemars::JsonSchema))]
 pub struct RichTextDateTime {
     /// The text.
@@ -148,7 +149,7 @@ pub struct RichTextDateTime {
 /// A mention of a Telegram user by their identifier.
 ///
 /// [The official docs](https://core.telegram.org/bots/api#richtexttextmention).
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Eq, Hash, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(schemars::JsonSchema))]
 pub struct RichTextTextMention {
     /// The text.
@@ -160,7 +161,7 @@ pub struct RichTextTextMention {
 /// A subscript text.
 ///
 /// [The official docs](https://core.telegram.org/bots/api#richtextsubscript).
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Eq, Hash, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(schemars::JsonSchema))]
 pub struct RichTextSubscript {
     /// The text.
@@ -170,7 +171,7 @@ pub struct RichTextSubscript {
 /// A superscript text.
 ///
 /// [The official docs](https://core.telegram.org/bots/api#richtextsuperscript).
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Eq, Hash, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(schemars::JsonSchema))]
 pub struct RichTextSuperscript {
     /// The text.
@@ -180,7 +181,7 @@ pub struct RichTextSuperscript {
 /// A marked text.
 ///
 /// [The official docs](https://core.telegram.org/bots/api#richtextmarked).
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Eq, Hash, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(schemars::JsonSchema))]
 pub struct RichTextMarked {
     /// The text.
@@ -190,7 +191,7 @@ pub struct RichTextMarked {
 /// A monowidth text.
 ///
 /// [The official docs](https://core.telegram.org/bots/api#richtextcode).
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Eq, Hash, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(schemars::JsonSchema))]
 pub struct RichTextCode {
     /// The text.
@@ -222,7 +223,7 @@ pub struct RichTextMathematicalExpression {
 /// A text with a link.
 ///
 /// [The official docs](https://core.telegram.org/bots/api#richtexturl).
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Eq, Hash, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(schemars::JsonSchema))]
 pub struct RichTextUrl {
     /// The text.
@@ -234,7 +235,7 @@ pub struct RichTextUrl {
 /// A text with an email address.
 ///
 /// [The official docs](https://core.telegram.org/bots/api#richtextemailaddress).
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Eq, Hash, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(schemars::JsonSchema))]
 pub struct RichTextEmailAddress {
     /// The text.
@@ -246,7 +247,7 @@ pub struct RichTextEmailAddress {
 /// A text with a phone number.
 ///
 /// [The official docs](https://core.telegram.org/bots/api#richtextphonenumber).
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Eq, Hash, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(schemars::JsonSchema))]
 pub struct RichTextPhoneNumber {
     /// The text.
@@ -258,7 +259,7 @@ pub struct RichTextPhoneNumber {
 /// A text with a bank card number.
 ///
 /// [The official docs](https://core.telegram.org/bots/api#richtextbankcardnumber).
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Eq, Hash, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(schemars::JsonSchema))]
 pub struct RichTextBankCardNumber {
     /// The text.
@@ -267,10 +268,22 @@ pub struct RichTextBankCardNumber {
     pub bank_card_number: String,
 }
 
+/// An address in the TON blockchain.
+///
+/// [The official docs](https://core.telegram.org/bots/api#richtexttonaddress).
+#[derive(Clone, Debug, Eq, Hash, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(schemars::JsonSchema))]
+pub struct RichTextTonAddress {
+    /// Text of the address.
+    pub text: RichText,
+    /// The address.
+    pub address: String,
+}
+
 /// A mention by a username.
 ///
 /// [The official docs](https://core.telegram.org/bots/api#richtextmention).
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Eq, Hash, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(schemars::JsonSchema))]
 pub struct RichTextMention {
     /// The text.
@@ -282,7 +295,7 @@ pub struct RichTextMention {
 /// A hashtag.
 ///
 /// [The official docs](https://core.telegram.org/bots/api#richtexthashtag).
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Eq, Hash, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(schemars::JsonSchema))]
 pub struct RichTextHashtag {
     /// The text.
@@ -294,7 +307,7 @@ pub struct RichTextHashtag {
 /// A cashtag.
 ///
 /// [The official docs](https://core.telegram.org/bots/api#richtextcashtag).
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Eq, Hash, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(schemars::JsonSchema))]
 pub struct RichTextCashtag {
     /// The text.
@@ -306,7 +319,7 @@ pub struct RichTextCashtag {
 /// A bot command.
 ///
 /// [The official docs](https://core.telegram.org/bots/api#richtextbotcommand).
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Eq, Hash, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(schemars::JsonSchema))]
 pub struct RichTextBotCommand {
     /// The text.
@@ -328,7 +341,7 @@ pub struct RichTextAnchor {
 /// A link to an anchor.
 ///
 /// [The official docs](https://core.telegram.org/bots/api#richtextanchorlink).
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Eq, Hash, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(schemars::JsonSchema))]
 pub struct RichTextAnchorLink {
     /// The link text.
@@ -341,7 +354,7 @@ pub struct RichTextAnchorLink {
 /// A reference.
 ///
 /// [The official docs](https://core.telegram.org/bots/api#richtextreference).
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Eq, Hash, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(schemars::JsonSchema))]
 pub struct RichTextReference {
     /// Text of the reference.
@@ -353,7 +366,7 @@ pub struct RichTextReference {
 /// A link to a reference.
 ///
 /// [The official docs](https://core.telegram.org/bots/api#richtextreferencelink).
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Eq, Hash, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(schemars::JsonSchema))]
 pub struct RichTextReferenceLink {
     /// The link text.

@@ -11,7 +11,8 @@ use crate::{
         InlineQueryResult, InputChecklist, InputFile, InputMedia, InputPaidMedia, InputPollOption,
         InputProfilePhoto, InputRichMessage, InputSticker, InputStoryContent, KeyboardButton,
         LabeledPrice, MessageId, OwnedGiftId, PreCheckoutQueryId, Recipient, Seconds,
-        ShippingQueryId, StickerFormat, StoryId, TelegramTransactionId, ThreadId, UserId,
+        ShippingQueryId, StickerFormat, StoryId, TelegramTransactionId, ThreadId, UserId, WidgetId,
+        WidgetQueryId,
     },
     Bot,
 };
@@ -72,6 +73,28 @@ impl Requester for Bot {
         Self::SendRichMessage::new(
             self.clone(),
             payloads::SendRichMessage::new(chat_id, rich_message),
+        )
+    }
+
+    type SendWidget = JsonRequest<payloads::SendWidget>;
+
+    fn send_widget<C, H>(&self, chat_id: C, html: H) -> Self::SendWidget
+    where
+        C: Into<Recipient>,
+        H: Into<String>,
+    {
+        Self::SendWidget::new(self.clone(), payloads::SendWidget::new(chat_id, html))
+    }
+
+    type SendSharedWidget = JsonRequest<payloads::SendSharedWidget>;
+
+    fn send_shared_widget<C>(&self, chat_id: C, widget_id: WidgetId) -> Self::SendSharedWidget
+    where
+        C: Into<Recipient>,
+    {
+        Self::SendSharedWidget::new(
+            self.clone(),
+            payloads::SendSharedWidget::new(chat_id, widget_id),
         )
     }
 
@@ -1247,6 +1270,15 @@ impl Requester for Bot {
         )
     }
 
+    type AnswerWidgetQuery = JsonRequest<payloads::AnswerWidgetQuery>;
+
+    fn answer_widget_query(&self, widget_query_id: WidgetQueryId) -> Self::AnswerWidgetQuery {
+        Self::AnswerWidgetQuery::new(
+            self.clone(),
+            payloads::AnswerWidgetQuery::new(widget_query_id),
+        )
+    }
+
     type SavePreparedInlineMessage = JsonRequest<payloads::SavePreparedInlineMessage>;
 
     fn save_prepared_inline_message(
@@ -1435,6 +1467,53 @@ impl Requester for Bot {
         Self::EditMessageReplyMarkupInline::new(
             self.clone(),
             payloads::EditMessageReplyMarkupInline::new(inline_message_id),
+        )
+    }
+
+    type EditMessageWidgetData = JsonRequest<payloads::EditMessageWidgetData>;
+
+    fn edit_message_widget_data<C>(
+        &self,
+        chat_id: C,
+        message_id: MessageId,
+    ) -> Self::EditMessageWidgetData
+    where
+        C: Into<Recipient>,
+    {
+        Self::EditMessageWidgetData::new(
+            self.clone(),
+            payloads::EditMessageWidgetData::new(chat_id, message_id),
+        )
+    }
+
+    type EditMessageWidgetDataInline = JsonRequest<payloads::EditMessageWidgetDataInline>;
+
+    fn edit_message_widget_data_inline<I>(
+        &self,
+        inline_message_id: I,
+    ) -> Self::EditMessageWidgetDataInline
+    where
+        I: Into<String>,
+    {
+        Self::EditMessageWidgetDataInline::new(
+            self.clone(),
+            payloads::EditMessageWidgetDataInline::new(inline_message_id),
+        )
+    }
+
+    type EditSharedWidgetData = JsonRequest<payloads::EditSharedWidgetData>;
+
+    fn edit_shared_widget_data<P>(
+        &self,
+        widget_id: WidgetId,
+        public_data: P,
+    ) -> Self::EditSharedWidgetData
+    where
+        P: Into<String>,
+    {
+        Self::EditSharedWidgetData::new(
+            self.clone(),
+            payloads::EditSharedWidgetData::new(widget_id, public_data),
         )
     }
 
@@ -1822,6 +1901,24 @@ impl Requester for Bot {
         Self::GetAvailableGifts::new(self.clone(), payloads::GetAvailableGifts::new())
     }
 
+    type GetUniqueGift = JsonRequest<payloads::GetUniqueGift>;
+
+    fn get_unique_gift<N>(&self, name: N) -> Self::GetUniqueGift
+    where
+        N: Into<String>,
+    {
+        Self::GetUniqueGift::new(self.clone(), payloads::GetUniqueGift::new(name))
+    }
+
+    type GetChatShareThemeBackdrops = JsonRequest<payloads::GetChatShareThemeBackdrops>;
+
+    fn get_chat_share_theme_backdrops(&self) -> Self::GetChatShareThemeBackdrops {
+        Self::GetChatShareThemeBackdrops::new(
+            self.clone(),
+            payloads::GetChatShareThemeBackdrops::new(),
+        )
+    }
+
     type SendGift = JsonRequest<payloads::SendGift>;
 
     fn send_gift(&self, user_id: UserId, gift_id: GiftId) -> Self::SendGift {
@@ -2067,6 +2164,19 @@ impl Requester for Bot {
         Self::ConvertGiftToStars::new(
             self.clone(),
             payloads::ConvertGiftToStars::new(business_connection_id, owned_gift_id),
+        )
+    }
+
+    type DeleteBusinessAccountGift = JsonRequest<payloads::DeleteBusinessAccountGift>;
+
+    fn delete_business_account_gift(
+        &self,
+        business_connection_id: BusinessConnectionId,
+        owned_gift_id: OwnedGiftId,
+    ) -> Self::DeleteBusinessAccountGift {
+        Self::DeleteBusinessAccountGift::new(
+            self.clone(),
+            payloads::DeleteBusinessAccountGift::new(business_connection_id, owned_gift_id),
         )
     }
 
@@ -4124,5 +4234,127 @@ mod tests {
             .strip_prefix("attach://")
             .unwrap();
         assert_eq!(parts.get(attach_name), Some(&doc_bytes));
+    }
+
+    #[test]
+    fn bot_api_10_4_payloads_serialize_expected_wire_fields() {
+        use reqwest::Url;
+
+        use crate::{
+            payloads::{
+                AnswerWidgetQuerySetters, EditMessageWidgetDataInlineSetters,
+                EditMessageWidgetDataSetters, SendSharedWidgetSetters, SendWidgetSetters,
+                VerifyChatSetters, VerifyUserSetters,
+            },
+            types::{BusinessConnectionId, OwnedGiftId, WidgetId, WidgetQueryId},
+        };
+
+        let bot = Bot::new("TOKEN");
+
+        let send_widget_json = serde_json::to_value(
+            bot.send_widget(ChatId(42), "<div>Hi</div>")
+                .width(240)
+                .height(160)
+                .public_data("pub")
+                .chat_data("chat")
+                .caption("Cap")
+                .parse_mode(ParseMode::Html)
+                .show_caption_above_media(true)
+                .allow_queries(true)
+                .is_shared(true)
+                .payload_ref(),
+        )
+        .unwrap();
+        assert_eq!(send_widget_json["chat_id"], 42);
+        assert_eq!(send_widget_json["html"], "<div>Hi</div>");
+        assert_eq!(send_widget_json["width"], 240);
+        assert_eq!(send_widget_json["height"], 160);
+        assert_eq!(send_widget_json["is_shared"], true);
+
+        let send_shared_json = serde_json::to_value(
+            bot.send_shared_widget(ChatId(42), WidgetId("w-9".into()))
+                .chat_data("c-9")
+                .caption("Shared")
+                .payload_ref(),
+        )
+        .unwrap();
+        assert_eq!(send_shared_json["widget_id"], "w-9");
+        assert_eq!(send_shared_json["chat_data"], "c-9");
+
+        let answer_json = serde_json::to_value(
+            bot.answer_widget_query(WidgetQueryId("wq-1".into())).data("pong").payload_ref(),
+        )
+        .unwrap();
+        assert_eq!(answer_json["widget_query_id"], "wq-1");
+        assert_eq!(answer_json["data"], "pong");
+
+        let edit_widget_json = serde_json::to_value(
+            bot.edit_message_widget_data(ChatId(42), MessageId(7))
+                .public_data("p2")
+                .chat_data("c2")
+                .payload_ref(),
+        )
+        .unwrap();
+        assert_eq!(edit_widget_json["chat_id"], 42);
+        assert_eq!(edit_widget_json["message_id"], 7);
+        assert_eq!(edit_widget_json["public_data"], "p2");
+        assert_eq!(edit_widget_json["chat_data"], "c2");
+
+        let edit_inline_json = serde_json::to_value(
+            bot.edit_message_widget_data_inline("inl-7").chat_data("c3").payload_ref(),
+        )
+        .unwrap();
+        assert_eq!(edit_inline_json["inline_message_id"], "inl-7");
+        assert_eq!(edit_inline_json["chat_data"], "c3");
+
+        let edit_shared_json = serde_json::to_value(
+            bot.edit_shared_widget_data(WidgetId("w-9".into()), "p-new").payload_ref(),
+        )
+        .unwrap();
+        assert_eq!(edit_shared_json["widget_id"], "w-9");
+        assert_eq!(edit_shared_json["public_data"], "p-new");
+
+        let gift_json =
+            serde_json::to_value(bot.get_unique_gift("PlushPepe-1").payload_ref()).unwrap();
+        assert_eq!(gift_json["name"], "PlushPepe-1");
+
+        let backdrops_json =
+            serde_json::to_value(bot.get_chat_share_theme_backdrops().payload_ref()).unwrap();
+        assert_eq!(backdrops_json, serde_json::json!({}));
+
+        let del_gift_json = serde_json::to_value(
+            bot.delete_business_account_gift(
+                BusinessConnectionId("bc-1".into()),
+                OwnedGiftId("og-1".into()),
+            )
+            .payload_ref(),
+        )
+        .unwrap();
+        assert_eq!(del_gift_json["business_connection_id"], "bc-1");
+        assert_eq!(del_gift_json["owned_gift_id"], "og-1");
+
+        let verify_user_json = serde_json::to_value(
+            bot.verify_user(UserId(99))
+                .custom_description("Official")
+                .custom_description_parse_mode(ParseMode::Html)
+                .payload_ref(),
+        )
+        .unwrap();
+        assert_eq!(verify_user_json["user_id"], 99);
+        assert_eq!(verify_user_json["custom_description_parse_mode"], "HTML");
+
+        let verify_chat_json = serde_json::to_value(
+            bot.verify_chat(ChatId(-1001))
+                .custom_description("Verified")
+                .custom_description_entities([MessageEntity::text_link(
+                    Url::parse("https://example.org").unwrap(),
+                    0,
+                    8,
+                )])
+                .payload_ref(),
+        )
+        .unwrap();
+        assert_eq!(verify_chat_json["chat_id"], -1001);
+        assert_eq!(verify_chat_json["custom_description_entities"].as_array().unwrap().len(), 1);
     }
 }

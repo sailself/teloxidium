@@ -317,10 +317,8 @@ pub enum MessageEntityKind {
         date_time_format: Option<String>,
     },
     /// Bank card number.
-    #[cfg_attr(test, schemars(skip))]
     BankCardNumber,
     /// TON blockchain address.
-    #[cfg_attr(test, schemars(skip))]
     TonAddress,
     /// An entity type unknown to this version of the library.
     #[cfg_attr(test, schemars(skip))]

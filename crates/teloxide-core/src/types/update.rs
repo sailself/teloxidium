@@ -6,8 +6,8 @@ use crate::types::{
     BotSubscriptionUpdated, BusinessConnection, BusinessMessagesDeleted, CallbackQuery, Chat,
     ChatBoostRemoved, ChatBoostUpdated, ChatJoinRequest, ChatMemberUpdated, ChosenInlineResult,
     InlineQuery, ManagedBotUpdated, Message, MessageGenerationStopped, MessageReactionCountUpdated,
-    MessageReactionUpdated, PaidMediaPurchased, Poll, PollAnswer, PreCheckoutQuery, ShippingQuery,
-    User,
+    MessageReactionUpdated, PaidMediaPurchased, Poll, PollAnswer, PreCheckoutQuery,
+    SharedWidgetQuery, ShippingQuery, User, WidgetQuery,
 };
 
 /// This [object] represents an incoming update.
@@ -109,6 +109,13 @@ pub enum UpdateKind {
     /// New incoming callback query.
     CallbackQuery(CallbackQuery),
 
+    /// New incoming query from a widget in a message sent by the bot or via
+    /// the bot.
+    WidgetQuery(WidgetQuery),
+
+    /// New incoming query from a forwarded message with a shared widget.
+    SharedWidgetQuery(SharedWidgetQuery),
+
     /// New incoming shipping query. Only for invoices with flexible price.
     ShippingQuery(ShippingQuery),
 
@@ -199,6 +206,8 @@ impl Update {
             BusinessConnection(conn) => &conn.user,
 
             CallbackQuery(query) => &query.from,
+            WidgetQuery(query) => &query.from,
+            SharedWidgetQuery(query) => &query.from,
             ChosenInlineResult(chosen) => &chosen.from,
             MessageReaction(reaction) => return reaction.user(),
             InlineQuery(query) => &query.from,
@@ -284,6 +293,8 @@ impl Update {
             UpdateKind::InlineQuery(query) => i1(once(&query.from)),
             UpdateKind::ChosenInlineResult(query) => i1(once(&query.from)),
             UpdateKind::CallbackQuery(query) => i2(query.mentioned_users()),
+            UpdateKind::WidgetQuery(query) => i1(once(&query.from)),
+            UpdateKind::SharedWidgetQuery(query) => i1(once(&query.from)),
             UpdateKind::ShippingQuery(query) => i1(once(&query.from)),
             UpdateKind::PreCheckoutQuery(query) => i1(once(&query.from)),
             UpdateKind::PurchasedPaidMedia(media) => i1(once(&media.from)),
@@ -339,6 +350,7 @@ impl Update {
             | EditedBusinessMessage(m)
             | GuestMessage(m) => &m.chat,
             CallbackQuery(q) => q.message.as_ref()?.chat(),
+            WidgetQuery(q) => q.chat.as_ref()?,
             ChatMember(m) => &m.chat,
             MyChatMember(m) => &m.chat,
             ChatJoinRequest(c) => &c.chat,
@@ -359,6 +371,7 @@ impl Update {
             | PollAnswer(_)
             | ManagedBot(_)
             | Subscription(_)
+            | SharedWidgetQuery(_)
             | Error(_) => return None,
         };
 
@@ -444,6 +457,13 @@ impl<'de> Deserialize<'de> for UpdateKind {
                         "callback_query" => {
                             map.next_value::<CallbackQuery>().ok().map(UpdateKind::CallbackQuery)
                         }
+                        "widget_query" => {
+                            map.next_value::<WidgetQuery>().ok().map(UpdateKind::WidgetQuery)
+                        }
+                        "shared_widget_query" => map
+                            .next_value::<SharedWidgetQuery>()
+                            .ok()
+                            .map(UpdateKind::SharedWidgetQuery),
                         "shipping_query" => {
                             map.next_value::<ShippingQuery>().ok().map(UpdateKind::ShippingQuery)
                         }
@@ -571,6 +591,10 @@ impl Serialize for UpdateKind {
             UpdateKind::Subscription(v) => s.serialize_newtype_variant(name, 25, "subscription", v),
             UpdateKind::StoppedMessageGeneration(v) => {
                 s.serialize_newtype_variant(name, 26, "stopped_message_generation", v)
+            }
+            UpdateKind::WidgetQuery(v) => s.serialize_newtype_variant(name, 27, "widget_query", v),
+            UpdateKind::SharedWidgetQuery(v) => {
+                s.serialize_newtype_variant(name, 28, "shared_widget_query", v)
             }
             UpdateKind::Error(v) => v.serialize(s),
         }
@@ -1675,5 +1699,97 @@ mod test {
         assert_eq!(rb.button.style, Some(RichMessageButtonStyle::Link));
         assert_eq!(rb.button.kind, RichMessageButtonKind::CallbackData("more".into()));
         assert!(rm_msg.reply_markup().is_some_and(|m| m.force_reply));
+    }
+
+    #[test]
+    fn bot_api_10_4_widget_queries_and_messages() {
+        use serde_json::from_str;
+
+        use crate::types::{
+            AllowedUpdate, PaidMessagesWaived, WidgetId, WidgetQueryId, WidgetQueryType,
+        };
+
+        let wq_update: Update = from_str(
+            r#"{
+                "update_id": 910,
+                "widget_query": {
+                    "id": "wq-10",
+                    "from": { "id": 7, "is_bot": false, "first_name": "Ada" },
+                    "chat": { "id": -1001, "title": "Group", "type": "supergroup" },
+                    "message_id": 42,
+                    "chat_instance": "ci-10",
+                    "type": { "type": "data" },
+                    "data": "ping",
+                    "widget_id": "w-1"
+                }
+            }"#,
+        )
+        .unwrap();
+        let UpdateKind::WidgetQuery(ref wq) = wq_update.kind else {
+            panic!("expected WidgetQuery");
+        };
+        assert_eq!(wq.id, WidgetQueryId("wq-10".into()));
+        assert_eq!(wq.widget_id, Some(WidgetId("w-1".into())));
+        assert!(matches!(wq.r#type, WidgetQueryType::Data(_)));
+        assert_eq!(wq_update.from().map(|u| u.id), Some(UserId(7)));
+        assert_eq!(wq_update.chat().map(|c| c.id), Some(ChatId(-1001)));
+        assert!(wq_update.mentioned_users().any(|u| u.id == UserId(7)));
+        assert_eq!(
+            serde_json::to_value(AllowedUpdate::WidgetQuery).unwrap(),
+            serde_json::json!("widget_query")
+        );
+        assert_eq!(
+            serde_json::to_value(AllowedUpdate::SharedWidgetQuery).unwrap(),
+            serde_json::json!("shared_widget_query")
+        );
+        assert_eq!(
+            from_str::<Update>(&serde_json::to_string(&wq_update).unwrap()).unwrap(),
+            wq_update
+        );
+
+        let swq_update: Update = from_str(
+            r#"{
+                "update_id": 911,
+                "shared_widget_query": {
+                    "id": "wq-11",
+                    "from": { "id": 8, "is_bot": false, "first_name": "Bob" },
+                    "type": {
+                        "type": "sign_data",
+                        "wallet": { "address": "UQD_W", "amount": "0" },
+                        "sign_data": "{}"
+                    },
+                    "data": "sign",
+                    "widget_id": "w-shared"
+                }
+            }"#,
+        )
+        .unwrap();
+        let UpdateKind::SharedWidgetQuery(ref swq) = swq_update.kind else {
+            panic!("expected SharedWidgetQuery");
+        };
+        assert_eq!(swq.widget_id, WidgetId("w-shared".into()));
+        assert_eq!(swq_update.from().map(|u| u.id), Some(UserId(8)));
+        assert_eq!(swq_update.chat(), None);
+        assert_eq!(
+            from_str::<Update>(&serde_json::to_string(&swq_update).unwrap()).unwrap(),
+            swq_update
+        );
+
+        let waived_update: Update = from_str(
+            r#"{
+                "update_id": 912,
+                "message": {
+                    "message_id": 5,
+                    "chat": { "id": 100, "first_name": "Ada", "type": "private" },
+                    "date": 1787600000,
+                    "paid_messages_waived": {}
+                }
+            }"#,
+        )
+        .unwrap();
+        let UpdateKind::Message(ref waived_msg) = waived_update.kind else {
+            panic!("expected Message");
+        };
+        assert_eq!(waived_msg.paid_messages_waived(), Some(&PaidMessagesWaived {}));
     }
 }

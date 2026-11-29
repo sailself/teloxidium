@@ -75,6 +75,8 @@ impl EventKind for Kind {
             InlineQuery,
             ChosenInlineResult,
             CallbackQuery,
+            WidgetQuery,
+            SharedWidgetQuery,
             ShippingQuery,
             PreCheckoutQuery,
             PurchasedPaidMedia,
@@ -160,6 +162,8 @@ mod tests {
             InlineQuery,
             ChosenInlineResult,
             CallbackQuery,
+            WidgetQuery,
+            SharedWidgetQuery,
             ShippingQuery,
             PreCheckoutQuery,
             PurchasedPaidMedia,
@@ -188,6 +192,8 @@ mod tests {
                 | InlineQuery
                 | ChosenInlineResult
                 | CallbackQuery
+                | WidgetQuery
+                | SharedWidgetQuery
                 | ShippingQuery
                 | PreCheckoutQuery
                 | PurchasedPaidMedia

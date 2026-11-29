@@ -45,8 +45,8 @@ bitflags::bitflags! {
         /// Set if the user is allowed to send polls
         const SEND_POLLS = 1 << 1;
 
-        /// Set if the user is allowed to send animations, games, stickers and
-        /// use inline bots.
+        /// Set if the user is allowed to send animations, games, stickers,
+        /// widgets and use inline bots.
         const SEND_OTHER_MESSAGES = 1 << 2;
 
         /// Set if the user is allowed to add web page previews to

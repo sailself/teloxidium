@@ -1399,7 +1399,7 @@ fn test_rust_objects() {{
             .or_else(|| rust_text_schema["definitions"].get("RichTextFormatted"))
             .expect("missing RichTextFormatted schema definition");
         let rust_text_variants = extract_tagged_variants(formatted_schema);
-        assert_eq!(rust_text_variants.len(), 26);
+        assert_eq!(rust_text_variants.len(), 27);
         assert_eq!(api_text_refs.len(), rust_text_variants.len());
         for api_ref in &api_text_refs {
             assert!(
@@ -1408,6 +1408,10 @@ fn test_rust_objects() {{
             );
         }
         assert_eq!(rust_text_variants.get("RichTextButton").map(String::as_str), Some("button"));
+        assert_eq!(
+            rust_text_variants.get("RichTextTonAddress").map(String::as_str),
+            Some("ton_address")
+        );
 
         let input_divider = api_schema
             .objects

@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## unreleased
 
+## 0.23.0 - 2026-11-28
+
+### Added
+
+- Support for Telegram Bot API 10.4: [**BC**]
+  - Add HTML Widgets & widget queries (`WidgetId`, `WidgetQueryId`, `Widget`, `WidgetQuery`, `SharedWidgetQuery`, `WidgetQueryType`, `WidgetQueryTypeData`, `WidgetQueryTypeSignData`, `WidgetQueryTypeSentTransaction`, `WidgetQueryWallet`, `InputWidgetMessageContent`, `InputSharedWidgetMessageContent`, `InputMessageContent::{Widget, SharedWidget}`, `MediaWidget` / `MediaKind::Widget`, `ExternalReplyInfoKind::Widget`, `UpdateKind::{WidgetQuery, SharedWidgetQuery}`, `AllowedUpdate::{WidgetQuery, SharedWidgetQuery}`) and methods `send_widget`, `send_shared_widget`, `answer_widget_query`, `edit_message_widget_data`, `edit_message_widget_data_inline`, and `edit_shared_widget_data` (wired across `Requester`, `CacheMe`, `Trace`, `ErasedRequester`, `DefaultParseMode`, and `Throttle`)
+  - Add TON wallet & NFT types (`TonNftAttribute`, `TonNft`, `TonWalletCardSticker`, `TonWalletCard`, `TonWalletTransfer`, `ChatFullInfoPrivate::ton_wallet_card`, `ChatFullInfo::ton_wallet_card()`, `MessageTonWalletTransfer`, `MessageKind::TonWalletTransfer`, `Message::ton_wallet_transfer()`)
+  - Add chat share themes (`EmojiType*`, `ChatShareTheme*`, `ChatShareThemeBackdrop`, `ChatShareThemeBackdrops`, `ChatFullInfo::share_theme`, and `get_chat_share_theme_backdrops`)
+  - Add `get_unique_gift`, `delete_business_account_gift`, and `PaidMessagesWaived` (`MessagePaidMessagesWaived`, `MessageKind::PaidMessagesWaived`, `Message::paid_messages_waived()`)
+  - Add `RichTextTonAddress` (`RichTextFormatted::TonAddress`), `Eq`/`Hash` across `RichText*` and `RichMessageButton*`, `TextQuote::rich_texts_typed()`, `ReplyParameters::quote_rich_texts` (omitting `quote`, `quote_parse_mode`, and `quote_entities` on the wire when non-empty), `Message::bot_topic_url()` / `Message::bot_topic_url_of()`, schema-checked `MessageEntityKind::{BankCardNumber, TonAddress}`, and `custom_description_parse_mode` / `custom_description_entities` on `verify_user` / `verify_chat`
+
+### Changed
+
+- Rename `StoryAreaPosition` to `AreaPosition` [**BC**]
+- Record `chat_id` as server-optional for the 14 ephemeral-capable send methods in `custom_v2.json` while keeping `chat_id: Recipient` required on Rust constructors and documenting placeholder `ChatId` usage on `EphemeralMessageParameters::for_callback`
+
 ## 0.22.0 - 2026-11-28
 
 ### Added

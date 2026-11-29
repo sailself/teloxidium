@@ -3,6 +3,24 @@ Note that the list of required changes is not fully exhaustive and it may lack s
 
 ## unreleased
 
+## 0.26 -> 0.27
+
+### teloxide-core & teloxide
+
+- **`StoryAreaPosition` renamed to `AreaPosition`:**
+  - `StoryAreaPosition` was renamed to `AreaPosition` (matching Bot API 10.4, where `TonWalletCardSticker::position` also uses it). Update any imports or struct names referencing `StoryAreaPosition`.
+- **`ReplyParameters`:**
+  - `ReplyParameters` gained `quote_rich_texts: Option<Vec<RichText>>` (while preserving `Eq` and `Hash` via `Eq`/`Hash` derives on `RichText*`, `RichMessageButton*`, and `ReplyParameters` itself). Update exhaustive `ReplyParameters` struct literals. When `quote_rich_texts` is non-empty, `ReplyParameters` omits `quote`, `quote_parse_mode`, and `quote_entities` during serialization so Telegram's server parser reads the rich quote cleanly without failing on legacy quote fields.
+- **New `#[non_exhaustive]` / enum variants:**
+  - Added `UpdateKind::{WidgetQuery, SharedWidgetQuery}`, `AllowedUpdate::{WidgetQuery, SharedWidgetQuery}`, `MessageKind::{PaidMessagesWaived, TonWalletTransfer}`, `MediaKind::Widget`, `ExternalReplyInfoKind::Widget`, `InputMessageContent::{Widget, SharedWidget}`, and `RichTextFormatted::TonAddress`. Update exhaustive `match` arms.
+- **New struct fields (`ChatFullInfo`, `ChatFullInfoPrivate`):**
+  - Added `share_theme: Option<ChatShareTheme>` to `ChatFullInfo` and `ton_wallet_card: Option<TonWalletCard>` to `ChatFullInfoPrivate` (exposed via `ChatFullInfo::ton_wallet_card()`). Update any exhaustive struct literals.
+- **Custom `Requester` / adaptor implementations:**
+  - Custom `Requester` and `ErasedRequester` implementations must add `SendWidget` (`send_widget`), `SendSharedWidget` (`send_shared_widget`), `AnswerWidgetQuery` (`answer_widget_query`), `EditMessageWidgetData` (`edit_message_widget_data`), `EditMessageWidgetDataInline` (`edit_message_widget_data_inline`), `EditSharedWidgetData` (`edit_shared_widget_data`), `GetUniqueGift` (`get_unique_gift`), `GetChatShareThemeBackdrops` (`get_chat_share_theme_backdrops`), and `DeleteBusinessAccountGift` (`delete_business_account_gift`).
+  - `VerifyUser` and `VerifyChat` stay pass-through on `DefaultParseMode` (they do not inherit a default `custom_description_parse_mode` unless set explicitly, preserving compatibility for existing plain-text descriptions such as `"Acme Inc."` on `MarkdownV2` bots).
+- **Optional `chat_id` on ephemeral-capable send methods:**
+  - Bot API 10.4 marks `chat_id` server-optional when sending ephemeral callback replies via `ephemeral_message_parameters`. To avoid breaking existing `bot.send_message(chat_id, text)` callers across the 14 ephemeral-capable send methods, `chat_id: Recipient` remains required in the Rust method constructors; callers answering callback-only/inline ephemeral menus may pass a placeholder `ChatId` (such as `ChatId(0)` or `query.from.id.into()`), as documented on `EphemeralMessageParameters::for_callback`.
+
 ## 0.25 -> 0.26
 
 ### teloxide-core & teloxide

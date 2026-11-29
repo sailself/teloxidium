@@ -9,14 +9,14 @@
     <img src="https://img.shields.io/badge/license-MIT-blue.svg">
   </a>
   <a href="https://core.telegram.org/bots/api">
-    <img src="https://img.shields.io/badge/API%20coverage-Up%20to%2010.3%20(inclusively)-green.svg">
+    <img src="https://img.shields.io/badge/API%20coverage-Up%20to%2010.4%20(inclusively)-green.svg">
   </a>
 
   The core part of `Teloxidium` (`teloxide`) providing tools for making requests to the [Telegram Bot API] with ease. This library is fully asynchronous and built using [`tokio`].
 </div>
 
 ```toml
-teloxide-core = { git = "https://github.com/sailself/teloxidium", tag = "v0.26.0" }
+teloxide-core = { git = "https://github.com/sailself/teloxidium", tag = "v0.27.0" }
 ```
 _Compiler support: requires rustc 1.85+_.
 

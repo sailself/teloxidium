@@ -432,6 +432,7 @@ mod tests {
                 {"type": "email_address", "text": "mail", "email_address": "a@example.org"},
                 {"type": "phone_number", "text": "tel", "phone_number": "+15551234"},
                 {"type": "bank_card_number", "text": "card", "bank_card_number": "4111111111111111"},
+                {"type": "ton_address", "text": "wallet", "address": "UQD1234567890"},
                 {"type": "mention", "text": "@ada", "username": "ada"},
                 {"type": "hashtag", "text": "#rust", "hashtag": "#rust"},
                 {"type": "cashtag", "text": "$TON", "cashtag": "$TON"},

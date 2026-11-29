@@ -201,6 +201,8 @@ where
         copy_messages,
         send_message,
         send_rich_message,
+        send_widget,
+        send_shared_widget,
         send_rich_message_draft,
         answer_chat_join_request_query,
         send_chat_join_request_web_app,
@@ -299,6 +301,7 @@ where
         answer_inline_query,
         answer_web_app_query,
         answer_guest_query,
+        answer_widget_query,
         save_prepared_inline_message,
         save_prepared_keyboard_button,
         get_managed_bot_token,
@@ -314,6 +317,9 @@ where
         edit_message_media_inline,
         edit_message_reply_markup,
         edit_message_reply_markup_inline,
+        edit_message_widget_data,
+        edit_message_widget_data_inline,
+        edit_shared_widget_data,
         stop_poll,
         approve_suggested_post,
         decline_suggested_post,
@@ -341,6 +347,8 @@ where
         set_sticker_keywords,
         set_sticker_mask_position,
         get_available_gifts,
+        get_unique_gift,
+        get_chat_share_theme_backdrops,
         send_gift,
         send_gift_chat,
         get_user_gifts,
@@ -362,6 +370,7 @@ where
         transfer_business_account_stars,
         get_business_account_gifts,
         convert_gift_to_stars,
+        delete_business_account_gift,
         upgrade_gift,
         transfer_gift,
         post_story,
@@ -417,6 +426,18 @@ trait ErasableRequester<'a> {
         chat_id: Recipient,
         rich_message: InputRichMessage,
     ) -> ErasedRequest<'a, SendRichMessage, Self::Err>;
+
+    fn send_widget(
+        &self,
+        chat_id: Recipient,
+        html: String,
+    ) -> ErasedRequest<'a, SendWidget, Self::Err>;
+
+    fn send_shared_widget(
+        &self,
+        chat_id: Recipient,
+        widget_id: WidgetId,
+    ) -> ErasedRequest<'a, SendSharedWidget, Self::Err>;
 
     fn send_rich_message_draft(
         &self,
@@ -976,6 +997,11 @@ trait ErasableRequester<'a> {
         result: InlineQueryResult,
     ) -> ErasedRequest<'a, AnswerGuestQuery, Self::Err>;
 
+    fn answer_widget_query(
+        &self,
+        widget_query_id: WidgetQueryId,
+    ) -> ErasedRequest<'a, AnswerWidgetQuery, Self::Err>;
+
     fn save_prepared_inline_message(
         &self,
         user_id: UserId,
@@ -1060,6 +1086,23 @@ trait ErasableRequester<'a> {
         &self,
         inline_message_id: String,
     ) -> ErasedRequest<'a, EditMessageReplyMarkupInline, Self::Err>;
+
+    fn edit_message_widget_data(
+        &self,
+        chat_id: Recipient,
+        message_id: MessageId,
+    ) -> ErasedRequest<'a, EditMessageWidgetData, Self::Err>;
+
+    fn edit_message_widget_data_inline(
+        &self,
+        inline_message_id: String,
+    ) -> ErasedRequest<'a, EditMessageWidgetDataInline, Self::Err>;
+
+    fn edit_shared_widget_data(
+        &self,
+        widget_id: WidgetId,
+        public_data: String,
+    ) -> ErasedRequest<'a, EditSharedWidgetData, Self::Err>;
 
     fn stop_poll(
         &self,
@@ -1219,6 +1262,12 @@ trait ErasableRequester<'a> {
 
     fn get_available_gifts(&self) -> ErasedRequest<'a, GetAvailableGifts, Self::Err>;
 
+    fn get_unique_gift(&self, name: String) -> ErasedRequest<'a, GetUniqueGift, Self::Err>;
+
+    fn get_chat_share_theme_backdrops(
+        &self,
+    ) -> ErasedRequest<'a, GetChatShareThemeBackdrops, Self::Err>;
+
     fn send_gift(&self, user_id: UserId, gift_id: GiftId)
         -> ErasedRequest<'a, SendGift, Self::Err>;
 
@@ -1316,6 +1365,12 @@ trait ErasableRequester<'a> {
         business_connection_id: BusinessConnectionId,
         owned_gift_id: OwnedGiftId,
     ) -> ErasedRequest<'a, ConvertGiftToStars, Self::Err>;
+
+    fn delete_business_account_gift(
+        &self,
+        business_connection_id: BusinessConnectionId,
+        owned_gift_id: OwnedGiftId,
+    ) -> ErasedRequest<'a, DeleteBusinessAccountGift, Self::Err>;
 
     fn upgrade_gift(
         &self,
@@ -1493,6 +1548,22 @@ where
         rich_message: InputRichMessage,
     ) -> ErasedRequest<'a, SendRichMessage, Self::Err> {
         Requester::send_rich_message(self, chat_id, rich_message).erase()
+    }
+
+    fn send_widget(
+        &self,
+        chat_id: Recipient,
+        html: String,
+    ) -> ErasedRequest<'a, SendWidget, Self::Err> {
+        Requester::send_widget(self, chat_id, html).erase()
+    }
+
+    fn send_shared_widget(
+        &self,
+        chat_id: Recipient,
+        widget_id: WidgetId,
+    ) -> ErasedRequest<'a, SendSharedWidget, Self::Err> {
+        Requester::send_shared_widget(self, chat_id, widget_id).erase()
     }
 
     fn send_rich_message_draft(
@@ -2277,6 +2348,13 @@ where
         Requester::answer_guest_query(self, guest_query_id, result).erase()
     }
 
+    fn answer_widget_query(
+        &self,
+        widget_query_id: WidgetQueryId,
+    ) -> ErasedRequest<'a, AnswerWidgetQuery, Self::Err> {
+        Requester::answer_widget_query(self, widget_query_id).erase()
+    }
+
     fn save_prepared_inline_message(
         &self,
         user_id: UserId,
@@ -2390,6 +2468,29 @@ where
         inline_message_id: String,
     ) -> ErasedRequest<'a, EditMessageReplyMarkupInline, Self::Err> {
         Requester::edit_message_reply_markup_inline(self, inline_message_id).erase()
+    }
+
+    fn edit_message_widget_data(
+        &self,
+        chat_id: Recipient,
+        message_id: MessageId,
+    ) -> ErasedRequest<'a, EditMessageWidgetData, Self::Err> {
+        Requester::edit_message_widget_data(self, chat_id, message_id).erase()
+    }
+
+    fn edit_message_widget_data_inline(
+        &self,
+        inline_message_id: String,
+    ) -> ErasedRequest<'a, EditMessageWidgetDataInline, Self::Err> {
+        Requester::edit_message_widget_data_inline(self, inline_message_id).erase()
+    }
+
+    fn edit_shared_widget_data(
+        &self,
+        widget_id: WidgetId,
+        public_data: String,
+    ) -> ErasedRequest<'a, EditSharedWidgetData, Self::Err> {
+        Requester::edit_shared_widget_data(self, widget_id, public_data).erase()
     }
 
     fn stop_poll(
@@ -2630,6 +2731,16 @@ where
         Requester::get_available_gifts(self).erase()
     }
 
+    fn get_unique_gift(&self, name: String) -> ErasedRequest<'a, GetUniqueGift, Self::Err> {
+        Requester::get_unique_gift(self, name).erase()
+    }
+
+    fn get_chat_share_theme_backdrops(
+        &self,
+    ) -> ErasedRequest<'a, GetChatShareThemeBackdrops, Self::Err> {
+        Requester::get_chat_share_theme_backdrops(self).erase()
+    }
+
     fn send_gift(
         &self,
         user_id: UserId,
@@ -2782,6 +2893,14 @@ where
         owned_gift_id: OwnedGiftId,
     ) -> ErasedRequest<'a, ConvertGiftToStars, Self::Err> {
         Requester::convert_gift_to_stars(self, business_connection_id, owned_gift_id).erase()
+    }
+
+    fn delete_business_account_gift(
+        &self,
+        business_connection_id: BusinessConnectionId,
+        owned_gift_id: OwnedGiftId,
+    ) -> ErasedRequest<'a, DeleteBusinessAccountGift, Self::Err> {
+        Requester::delete_business_account_gift(self, business_connection_id, owned_gift_id).erase()
     }
 
     fn upgrade_gift(

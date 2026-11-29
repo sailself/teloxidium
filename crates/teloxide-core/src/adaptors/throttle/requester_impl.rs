@@ -88,6 +88,8 @@ where
     B::SendSticker: Clone + Send + Sync + 'static,
     B::SendInvoice: Clone + Send + Sync + 'static,
     B::SendGame: Clone + Send + Sync + 'static,
+    B::SendWidget: Clone + Send + Sync + 'static,
+    B::SendSharedWidget: Clone + Send + Sync + 'static,
 {
     type Err = B::Err;
 
@@ -120,7 +122,9 @@ where
         send_checklist,
         send_dice,
         send_invoice,
-        send_game
+        send_game,
+        send_widget,
+        send_shared_widget
         => f, fty
     }
 
@@ -190,6 +194,7 @@ where
         unhide_general_forum_topic,
         unpin_all_general_forum_topic_messages,
         answer_callback_query,
+        answer_widget_query,
         get_user_chat_boosts,
         set_my_commands,
         get_business_connection,
@@ -231,6 +236,9 @@ where
         edit_message_media_inline,
         edit_message_reply_markup,
         edit_message_reply_markup_inline,
+        edit_message_widget_data,
+        edit_message_widget_data_inline,
+        edit_shared_widget_data,
         stop_poll,
         approve_suggested_post,
         decline_suggested_post,
@@ -257,6 +265,8 @@ where
         set_sticker_keywords,
         set_sticker_mask_position,
         get_available_gifts,
+        get_unique_gift,
+        get_chat_share_theme_backdrops,
         send_gift,
         send_gift_chat,
         get_user_gifts,
@@ -278,6 +288,7 @@ where
         transfer_business_account_stars,
         get_business_account_gifts,
         convert_gift_to_stars,
+        delete_business_account_gift,
         upgrade_gift,
         transfer_gift,
         post_story,
@@ -410,5 +421,11 @@ mod tests {
         check_ephemeral_throttle!(bot.send_venue(chat, 1.0, 2.0, "T", "A"));
         check_ephemeral_throttle!(bot.send_contact(chat, "+123456", "Ada"));
         check_ephemeral_throttle!(bot.send_sticker(chat, InputFile::file_id("st".into())));
+
+        let widget_req = bot.send_widget(chat, "<b>Hi</b>");
+        assert_eq!((widget_req.chat_id)(widget_req.payload_ref()), expected);
+
+        let shared_widget_req = bot.send_shared_widget(chat, crate::types::WidgetId("w-1".into()));
+        assert_eq!((shared_widget_req.chat_id)(shared_widget_req.payload_ref()), expected);
     }
 }
