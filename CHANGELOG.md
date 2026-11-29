@@ -6,6 +6,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## unreleased
 
+## 0.25.0 - 2026-11-28
+
+### Added
+
+- Support for Telegram Bot API 10.2 (`teloxide-core 0.21.0`): [**BC**]
+  - Add `InputRichBlock` (21 tagged variants + structs), `InputRichBlockListItem`, `InputRichMessageMedia`, `InputRichMessageMediaKind`, `InputRichMessage::{blocks, media}`, and `InputMediaVoiceNote`, plus `PartialEq`/`Deserialize` on `InputFile` and `InputMedia*`.
+  - Add `edit_ephemeral_message_text` (`RequestLinkPreviewExt`, `VisitParseModes`), `edit_ephemeral_message_media` (`MultipartRequest`), and `edit_ephemeral_message_caption` (`VisitParseModes`) across `Bot`, `Requester`, `CacheMe`, `Trace`, `ErasedRequester`, `DefaultParseMode`, and `Throttle`.
+  - Add `ReplyParameters::ephemeral_message_id` / `ReplyParameters::ephemeral(...)` and `BotCommand::is_ephemeral`.
+  - Add `CommunityId`, `Community`, `CommunityChatAdded`, `CommunityChatRemoved`, `ChatFullInfo::community`, `MessageKind::{CommunityChatAdded, CommunityChatRemoved}`, `Message::community_chat_added()` / `community_chat_removed()`, and `filter_community_chat_added` / `filter_community_chat_removed`.
+  - Add `BotSubscriptionState`, `BotSubscriptionUpdated`, `UpdateKind::Subscription`, `AllowedUpdate::Subscription`, and `filter_subscription`.
+
+### Changed
+
+- Switch `SendRichMessage` and `EditMessageText` from `JsonRequest` to `MultipartRequest` so `InputRichMessage` / `InputRichMessageMedia` and `InputMedia*` file attachments upload over multipart (`teloxide-core 0.21.0`). [**BC**]
+- Make `ReplyParameters::message_id` optional (`Option<MessageId>`) to support replying to ephemeral messages via `ephemeral_message_id` (`teloxide-core 0.21.0`). [**BC**]
+- Drop `Eq` and `Hash` from `InputRichMessage` and `InputRichMessageContent` (`InputFile` implements `PartialEq`, not `Eq` or `Hash`) (`teloxide-core 0.21.0`). [**BC**]
+
 ## 0.24.0 - 2026-11-28
 
 ### Added

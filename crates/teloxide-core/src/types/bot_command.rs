@@ -14,6 +14,11 @@ pub struct BotCommand {
 
     /// Description of the command, 3-256 characters.
     pub description: String,
+
+    /// `true`, if the command sends an ephemeral message, which can be seen
+    /// only by the sender of the message and the bot.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub is_ephemeral: bool,
 }
 
 impl BotCommand {
@@ -22,7 +27,7 @@ impl BotCommand {
         S1: Into<String>,
         S2: Into<String>,
     {
-        Self { command: command.into(), description: description.into() }
+        Self { command: command.into(), description: description.into(), is_ephemeral: false }
     }
 
     pub fn command<S>(mut self, val: S) -> Self
@@ -39,5 +44,38 @@ impl BotCommand {
     {
         self.description = val.into();
         self
+    }
+
+    /// Sets [`is_ephemeral`](Self::is_ephemeral).
+    #[must_use]
+    pub const fn is_ephemeral(mut self, val: bool) -> Self {
+        self.is_ephemeral = val;
+        self
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::{from_str, json, to_value};
+
+    use super::*;
+
+    #[test]
+    fn bot_command_is_ephemeral_and_legacy_fallback() {
+        let legacy: BotCommand =
+            from_str(r#"{"command":"help","description":"Show help"}"#).unwrap();
+        assert!(!legacy.is_ephemeral);
+        assert_eq!(
+            to_value(&legacy).unwrap(),
+            json!({"command": "help", "description": "Show help"})
+        );
+
+        let ephemeral = BotCommand::new("secret", "Secret reply").is_ephemeral(true);
+        let serialized = to_value(&ephemeral).unwrap();
+        assert_eq!(
+            serialized,
+            json!({"command": "secret", "description": "Secret reply", "is_ephemeral": true})
+        );
+        assert_eq!(serde_json::from_value::<BotCommand>(serialized).unwrap(), ephemeral);
     }
 }

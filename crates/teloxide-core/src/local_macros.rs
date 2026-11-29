@@ -1487,6 +1487,31 @@ macro_rules! requester_forward {
             $body!(decline_suggested_post this (chat_id: C, message_id: MessageId))
         }
     };
+    (@method edit_ephemeral_message_text $body:ident $ty:ident) => {
+        type EditEphemeralMessageText = $ty![EditEphemeralMessageText];
+
+        fn edit_ephemeral_message_text<C, T>(&self, chat_id: C, receiver_user_id: UserId, ephemeral_message_id: EphemeralMessageId, text: T) -> Self::EditEphemeralMessageText where C: Into<Recipient>,
+        T: Into<String> {
+            let this = self;
+            $body!(edit_ephemeral_message_text this (chat_id: C, receiver_user_id: UserId, ephemeral_message_id: EphemeralMessageId, text: T))
+        }
+    };
+    (@method edit_ephemeral_message_media $body:ident $ty:ident) => {
+        type EditEphemeralMessageMedia = $ty![EditEphemeralMessageMedia];
+
+        fn edit_ephemeral_message_media<C>(&self, chat_id: C, receiver_user_id: UserId, ephemeral_message_id: EphemeralMessageId, media: InputMedia) -> Self::EditEphemeralMessageMedia where C: Into<Recipient> {
+            let this = self;
+            $body!(edit_ephemeral_message_media this (chat_id: C, receiver_user_id: UserId, ephemeral_message_id: EphemeralMessageId, media: InputMedia))
+        }
+    };
+    (@method edit_ephemeral_message_caption $body:ident $ty:ident) => {
+        type EditEphemeralMessageCaption = $ty![EditEphemeralMessageCaption];
+
+        fn edit_ephemeral_message_caption<C>(&self, chat_id: C, receiver_user_id: UserId, ephemeral_message_id: EphemeralMessageId) -> Self::EditEphemeralMessageCaption where C: Into<Recipient> {
+            let this = self;
+            $body!(edit_ephemeral_message_caption this (chat_id: C, receiver_user_id: UserId, ephemeral_message_id: EphemeralMessageId))
+        }
+    };
     (@method edit_ephemeral_message_reply_markup $body:ident $ty:ident) => {
         type EditEphemeralMessageReplyMarkup = $ty![EditEphemeralMessageReplyMarkup];
 

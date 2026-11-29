@@ -6,7 +6,7 @@ use futures::{
 use once_cell::sync::OnceCell;
 use rc_box::ArcBox;
 use reqwest::{multipart::Part, Body};
-use serde::Serialize;
+use serde::{Deserialize, Deserializer, Serialize};
 use takecell::TakeCell;
 use tokio::{
     io::{AsyncRead, AsyncReadExt, ReadBuf},
@@ -183,12 +183,53 @@ impl fmt::Debug for InnerFile {
     }
 }
 
+impl PartialEq for InputFile {
+    /// Compares the file name and underlying file source (`File`, `Bytes`,
+    /// `Url`, `FileId`).
+    ///
+    /// Note that `Eq` is intentionally not implemented because [`Self::read`]
+    /// wraps an opaque stream whose contents cannot be compared; two `Read`
+    /// instances always compare unequal.
+    fn eq(&self, other: &Self) -> bool {
+        if self.file_name != other.file_name {
+            return false;
+        }
+        match (&self.inner, &other.inner) {
+            (File(a), File(b)) => a == b,
+            (Bytes(a), Bytes(b)) => a == b,
+            (Url(a), Url(b)) => a == b,
+            (FileId(a), FileId(b)) => a == b,
+            _ => false,
+        }
+    }
+}
+
 impl Serialize for InputFile {
     fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
     where
         S: serde::Serializer,
     {
         self.attach_or_value().serialize(serializer)
+    }
+}
+
+impl<'de> Deserialize<'de> for InputFile {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: Deserializer<'de>,
+    {
+        let value = String::deserialize(deserializer)?;
+        if value.starts_with("attach://") {
+            return Err(serde::de::Error::custom(
+                "`attach://` multipart placeholder strings cannot be deserialized as `InputFile`",
+            ));
+        }
+        if value.starts_with("http://") || value.starts_with("https://") {
+            if let Ok(url) = url::Url::parse(&value) {
+                return Ok(Self::url(url));
+            }
+        }
+        Ok(Self::file_id(types::FileId(value)))
     }
 }
 
@@ -457,5 +498,37 @@ impl InputFileLike for InputStoryContent {
             InputStoryContent::Photo(photo) => photo.photo.move_into(into),
             InputStoryContent::Video(video) => video.video.move_into(into),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use tokio::io::empty;
+
+    use super::*;
+
+    #[test]
+    fn input_file_partial_eq_and_deserialize() {
+        assert_eq!(InputFile::file_id("abc".into()), InputFile::file_id("abc".into()));
+        assert_ne!(InputFile::file_id("abc".into()), InputFile::file_id("def".into()));
+        assert_ne!(
+            InputFile::file_id("abc".into()).file_name("a.txt"),
+            InputFile::file_id("abc".into()).file_name("b.txt")
+        );
+        assert_eq!(
+            InputFile::memory(&b"hi"[..]).file_name("hi.txt"),
+            InputFile::memory(&b"hi"[..]).file_name("hi.txt")
+        );
+        assert_eq!(InputFile::file("/tmp/a.bin"), InputFile::file("/tmp/a.bin"));
+        assert_ne!(InputFile::read(empty()), InputFile::read(empty()));
+
+        let from_id: InputFile = serde_json::from_str(r#""file_id_123""#).unwrap();
+        assert_eq!(from_id, InputFile::file_id("file_id_123".into()));
+
+        let from_url: InputFile =
+            serde_json::from_str(r#""https://example.org/image.png""#).unwrap();
+        assert_eq!(from_url, InputFile::url("https://example.org/image.png".parse().unwrap()));
+
+        assert!(serde_json::from_str::<InputFile>(r#""attach://part-1""#).is_err());
     }
 }

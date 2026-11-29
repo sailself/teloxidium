@@ -8,9 +8,10 @@ use crate::types::{FileId, MessageEntity, MessageEntityKind, User};
 
 mod blocks;
 mod input;
+mod input_blocks;
 mod text;
 
-pub use self::{blocks::*, input::*, text::*};
+pub use self::{blocks::*, input::*, input_blocks::*, text::*};
 
 /// An incoming [rich formatted message](https://core.telegram.org/bots/api#richmessage).
 #[serde_with::skip_serializing_none]
@@ -513,20 +514,28 @@ mod tests {
         .is_err());
 
         let empty = InputRichMessage {
+            blocks: None,
             html: None,
             markdown: None,
+            media: None,
             is_rtl: None,
             skip_entity_detection: None,
         };
-        assert!(serde_json::to_value(&empty).is_err());
+        assert!(empty.validate().is_err());
+        assert!(serde_json::to_value(&empty).is_ok());
 
         let both = InputRichMessage {
+            blocks: None,
             html: Some("<b>a</b>".to_owned()),
             markdown: Some("**a**".to_owned()),
+            media: None,
             is_rtl: None,
             skip_entity_detection: None,
         };
-        assert!(serde_json::to_value(&both).is_err());
+        assert!(both.validate().is_err());
+        assert!(serde_json::to_value(&both).is_ok());
+
+        assert!(InputRichMessage::html("<b>a</b>").validate().is_ok());
     }
 
     #[test]
@@ -556,5 +565,111 @@ mod tests {
         let rich = message.rich_message().unwrap();
         assert_eq!(serde_json::to_value(rich).unwrap(), raw_rich);
         assert!(rich.blocks_typed().is_err());
+    }
+
+    #[test]
+    fn bot_api_10_2_input_blocks_and_media_roundtrip_and_validation() {
+        let input_blocks_json = json!([
+            {"type": "paragraph", "text": ["hi ", {"type": "bold", "text": "world"}]},
+            {"type": "heading", "text": "H1", "size": 1},
+            {"type": "pre", "text": "let x = 1;", "language": "rust"},
+            {"type": "footer", "text": "Foot"},
+            {"type": "divider"},
+            {"type": "mathematical_expression", "expression": "x^2"},
+            {"type": "anchor", "name": "top"},
+            {"type": "list", "items": [{
+                "blocks": [{"type": "paragraph", "text": "item"}],
+                "has_checkbox": true,
+                "is_checked": true,
+                "value": 1,
+                "type": "1"
+            }]},
+            {"type": "blockquote", "blocks": [{"type": "paragraph", "text": "q"}], "credit": "C"},
+            {"type": "pullquote", "text": "pull", "credit": "Ed"},
+            {"type": "collage", "blocks": [{"type": "photo", "photo": {"type": "photo", "media": "p1"}}]},
+            {"type": "slideshow", "blocks": [{"type": "photo", "photo": {"type": "photo", "media": "p2"}}], "caption": {"text": "Slides"}},
+            {"type": "table", "cells": [[{"text": "H", "is_header": true, "align": "center", "valign": "middle"}]], "is_bordered": true, "is_striped": true, "caption": "Cap"},
+            {"type": "details", "summary": "More", "blocks": [{"type": "paragraph", "text": "Hidden"}], "is_open": true},
+            {"type": "map", "location": {"latitude": 1.5, "longitude": 2.5}, "zoom": 10, "width": 400, "height": 300},
+            {"type": "animation", "animation": {"type": "animation", "media": "anim-1"}},
+            {"type": "audio", "audio": {"type": "audio", "media": "aud-1"}},
+            {"type": "photo", "photo": {"type": "photo", "media": "ph-1"}},
+            {"type": "video", "video": {"type": "video", "media": "vid-1"}},
+            {"type": "voice_note", "voice_note": {"type": "voice_note", "media": "vn-1"}},
+            {"type": "thinking", "text": "Thinking..."}
+        ]);
+
+        let blocks: Vec<InputRichBlock> =
+            serde_json::from_value(input_blocks_json.clone()).unwrap();
+        assert_eq!(blocks.len(), 21);
+        let msg_from_blocks = InputRichMessage::blocks(blocks).is_rtl(true);
+        assert!(msg_from_blocks.validate().is_ok());
+        let serialized_blocks_msg = serde_json::to_value(&msg_from_blocks).unwrap();
+        assert_eq!(serialized_blocks_msg["blocks"], input_blocks_json);
+        assert_eq!(
+            serde_json::from_value::<InputRichMessage>(serialized_blocks_msg).unwrap(),
+            msg_from_blocks
+        );
+
+        // Missing or mismatched inner `type` tag in rich media input blocks must fail.
+        for bad_media_block in [
+            json!({"type": "animation", "animation": {"media": "anim-1"}}),
+            json!({"type": "audio", "audio": {"media": "aud-1"}}),
+            json!({"type": "photo", "photo": {"media": "ph-1"}}),
+            json!({"type": "video", "video": {"media": "vid-1"}}),
+            json!({"type": "voice_note", "voice_note": {"media": "vn-1"}}),
+            json!({"type": "photo", "photo": {"type": "video", "media": "ph-1"}}),
+        ] {
+            assert!(serde_json::from_value::<InputRichBlock>(bad_media_block).is_err());
+        }
+
+        // Table cells default align/valign when omitted (10.2 parser parity).
+        let body_cell: RichBlockTableCell = serde_json::from_value(json!({"text": "A"})).unwrap();
+        assert_eq!(body_cell.align, RichBlockTableCellAlign::Left);
+        assert_eq!(body_cell.valign, RichBlockTableCellValign::Middle);
+        let header_cell: RichBlockTableCell =
+            serde_json::from_value(json!({"text": "H", "is_header": true})).unwrap();
+        assert_eq!(header_cell.align, RichBlockTableCellAlign::Center);
+        assert_eq!(header_cell.valign, RichBlockTableCellValign::Middle);
+
+        let media_msg = InputRichMessage::markdown("Listen ![voice](tg://audio?id=a1)")
+            .media([
+                InputRichMessageMedia::new(
+                    "a1",
+                    crate::types::InputMediaAudio::new(crate::types::InputFile::file_id(
+                        "aud-id".into(),
+                    )),
+                ),
+                InputRichMessageMedia::new(
+                    "v1",
+                    crate::types::InputMediaVoiceNote::new(crate::types::InputFile::file_id(
+                        "vn-id".into(),
+                    )),
+                ),
+            ])
+            .skip_entity_detection(true);
+        let media_json = serde_json::to_value(&media_msg).unwrap();
+        assert_eq!(media_json["media"][0]["media"]["type"], "audio");
+        assert_eq!(media_json["media"][1]["media"]["type"], "voice_note");
+        assert_eq!(serde_json::from_value::<InputRichMessage>(media_json).unwrap(), media_msg);
+
+        // Exactly one of html, markdown, or blocks must be present.
+        for bad in [
+            json!({"html": "a", "blocks": [{"type": "divider"}]}),
+            json!({"markdown": "a", "blocks": [{"type": "divider"}]}),
+            json!({"html": "a", "markdown": "b", "blocks": [{"type": "divider"}]}),
+        ] {
+            assert!(serde_json::from_value::<InputRichMessage>(bad).is_err());
+        }
+        let html_and_blocks = InputRichMessage {
+            blocks: Some(vec![InputRichBlock::Divider(InputRichBlockDivider {})]),
+            html: Some("<b>x</b>".to_owned()),
+            markdown: None,
+            media: None,
+            is_rtl: None,
+            skip_entity_detection: None,
+        };
+        assert!(html_and_blocks.validate().is_err());
+        assert!(serde_json::to_value(&html_and_blocks).is_ok());
     }
 }

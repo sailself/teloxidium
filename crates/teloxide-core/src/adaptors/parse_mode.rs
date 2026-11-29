@@ -4,12 +4,13 @@ use url::Url;
 
 use crate::{
     payloads::{
-        AnswerGuestQuery, AnswerInlineQuery, AnswerWebAppQuery, CopyMessage, EditMessageCaption,
-        EditMessageCaptionInline, EditMessageChecklist, EditMessageMedia, EditMessageMediaInline,
-        EditMessageText, EditMessageTextInline, EditStory, GiftPremiumSubscription, PostStory,
-        SavePreparedInlineMessage, SendAnimation, SendAudio, SendChecklist, SendDocument, SendGift,
-        SendGiftChat, SendLivePhoto, SendMediaGroup, SendMessage, SendMessageDraft, SendPaidMedia,
-        SendPhoto, SendPoll, SendVideo, SendVoice,
+        AnswerGuestQuery, AnswerInlineQuery, AnswerWebAppQuery, CopyMessage,
+        EditEphemeralMessageCaption, EditEphemeralMessageMedia, EditEphemeralMessageText,
+        EditMessageCaption, EditMessageCaptionInline, EditMessageChecklist, EditMessageMedia,
+        EditMessageMediaInline, EditMessageText, EditMessageTextInline, EditStory,
+        GiftPremiumSubscription, PostStory, SavePreparedInlineMessage, SendAnimation, SendAudio,
+        SendChecklist, SendDocument, SendGift, SendGiftChat, SendLivePhoto, SendMediaGroup,
+        SendMessage, SendMessageDraft, SendPaidMedia, SendPhoto, SendPoll, SendVideo, SendVoice,
     },
     prelude::Requester,
     requests::{HasPayload, Output, Request},
@@ -148,6 +149,9 @@ where
     B::EditMessageTextInline: Clone,
     B::EditMessageCaption: Clone,
     B::EditMessageCaptionInline: Clone,
+    B::EditEphemeralMessageText: Clone,
+    B::EditEphemeralMessageCaption: Clone,
+    B::EditEphemeralMessageMedia: Clone,
     B::SendPoll: Clone,
     B::SendChecklist: Clone,
     B::CopyMessage: Clone,
@@ -196,6 +200,9 @@ where
         send_media_group,
         edit_message_media,
         edit_message_media_inline,
+        edit_ephemeral_message_text,
+        edit_ephemeral_message_caption,
+        edit_ephemeral_message_media,
         gift_premium_subscription,
         send_gift,
         send_gift_chat,
@@ -515,6 +522,28 @@ impl VisitParseModes for EditMessageMediaInline {
     }
 }
 
+impl VisitParseModes for EditEphemeralMessageText {
+    fn visit_parse_modes(&mut self, mut visitor: impl FnMut(&mut Option<ParseMode>)) {
+        if self.entities.is_none() {
+            visitor(&mut self.parse_mode);
+        }
+    }
+}
+
+impl VisitParseModes for EditEphemeralMessageCaption {
+    fn visit_parse_modes(&mut self, mut visitor: impl FnMut(&mut Option<ParseMode>)) {
+        if self.caption_entities.is_none() {
+            visitor(&mut self.parse_mode);
+        }
+    }
+}
+
+impl VisitParseModes for EditEphemeralMessageMedia {
+    fn visit_parse_modes(&mut self, mut visitor: impl FnMut(&mut Option<ParseMode>)) {
+        visit_parse_modes_in_input_media(&mut self.media, &mut visitor);
+    }
+}
+
 impl VisitParseModes for EditMessageChecklist {
     fn visit_parse_modes(&mut self, mut visitor: impl FnMut(&mut Option<ParseMode>)) {
         visitor(&mut self.checklist.parse_mode);
@@ -633,12 +662,14 @@ mod tests {
     use super::*;
     use crate::{
         payloads::{
+            EditEphemeralMessageCaptionSetters, EditEphemeralMessageTextSetters,
             EditMessageTextInlineSetters, EditMessageTextSetters, SendLivePhotoSetters,
             SendMessageDraftSetters, SendPollSetters,
         },
         requests::HasPayload,
         types::{
-            ChatId, DraftId, InputPollOption, InputRichMessage, MessageEntity, MessageId, ParseMode,
+            ChatId, DraftId, EphemeralMessageId, InputFile, InputMedia, InputMediaPhoto,
+            InputPollOption, InputRichMessage, MessageEntity, MessageId, ParseMode, UserId,
         },
         Bot,
     };
@@ -699,6 +730,53 @@ mod tests {
             .payload_mut()
             .visit_parse_modes(|mode| _ = mode.get_or_insert(bot.parse_mode()));
         assert_eq!(inline_rich_edit.payload_ref().parse_mode, None);
+    }
+
+    #[test]
+    fn bot_api_10_2_ephemeral_edits_parse_mode() {
+        let bot = DefaultParseMode::new(Bot::new("test-token"), ParseMode::MarkdownV2);
+        let receiver = UserId(7);
+        let eph_id = EphemeralMessageId(9);
+
+        let mut text_req = bot.edit_ephemeral_message_text(ChatId(42), receiver, eph_id, "*hi*");
+        text_req.payload_mut().visit_parse_modes(|mode| _ = mode.get_or_insert(bot.parse_mode()));
+        assert_eq!(text_req.payload_ref().parse_mode, Some(ParseMode::MarkdownV2));
+
+        let mut text_entities_req = bot
+            .edit_ephemeral_message_text(ChatId(42), receiver, eph_id, "hi")
+            .entities([MessageEntity::bold(0, 2)]);
+        text_entities_req
+            .payload_mut()
+            .visit_parse_modes(|mode| _ = mode.get_or_insert(bot.parse_mode()));
+        assert_eq!(text_entities_req.payload_ref().parse_mode, None);
+
+        let mut cap_req =
+            bot.edit_ephemeral_message_caption(ChatId(42), receiver, eph_id).caption("_cap_");
+        cap_req.payload_mut().visit_parse_modes(|mode| _ = mode.get_or_insert(bot.parse_mode()));
+        assert_eq!(cap_req.payload_ref().parse_mode, Some(ParseMode::MarkdownV2));
+
+        let mut cap_entities_req = bot
+            .edit_ephemeral_message_caption(ChatId(42), receiver, eph_id)
+            .caption("cap")
+            .caption_entities([MessageEntity::italic(0, 3)]);
+        cap_entities_req
+            .payload_mut()
+            .visit_parse_modes(|mode| _ = mode.get_or_insert(bot.parse_mode()));
+        assert_eq!(cap_entities_req.payload_ref().parse_mode, None);
+
+        let mut media_req = bot.edit_ephemeral_message_media(
+            ChatId(42),
+            receiver,
+            eph_id,
+            InputMedia::Photo(
+                InputMediaPhoto::new(InputFile::file_id("p-1".into())).caption("*p*"),
+            ),
+        );
+        media_req.payload_mut().visit_parse_modes(|mode| _ = mode.get_or_insert(bot.parse_mode()));
+        let InputMedia::Photo(photo) = &media_req.payload_ref().media else {
+            panic!("expected Photo")
+        };
+        assert_eq!(photo.parse_mode, Some(ParseMode::MarkdownV2));
     }
 
     #[test]

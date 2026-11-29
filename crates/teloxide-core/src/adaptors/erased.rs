@@ -317,6 +317,9 @@ where
         stop_poll,
         approve_suggested_post,
         decline_suggested_post,
+        edit_ephemeral_message_text,
+        edit_ephemeral_message_media,
+        edit_ephemeral_message_caption,
         edit_ephemeral_message_reply_markup,
         delete_ephemeral_message,
         delete_message,
@@ -1075,6 +1078,29 @@ trait ErasableRequester<'a> {
         chat_id: ChatId,
         message_id: MessageId,
     ) -> ErasedRequest<'a, DeclineSuggestedPost, Self::Err>;
+
+    fn edit_ephemeral_message_text(
+        &self,
+        chat_id: Recipient,
+        receiver_user_id: UserId,
+        ephemeral_message_id: EphemeralMessageId,
+        text: String,
+    ) -> ErasedRequest<'a, EditEphemeralMessageText, Self::Err>;
+
+    fn edit_ephemeral_message_media(
+        &self,
+        chat_id: Recipient,
+        receiver_user_id: UserId,
+        ephemeral_message_id: EphemeralMessageId,
+        media: InputMedia,
+    ) -> ErasedRequest<'a, EditEphemeralMessageMedia, Self::Err>;
+
+    fn edit_ephemeral_message_caption(
+        &self,
+        chat_id: Recipient,
+        receiver_user_id: UserId,
+        ephemeral_message_id: EphemeralMessageId,
+    ) -> ErasedRequest<'a, EditEphemeralMessageCaption, Self::Err>;
 
     fn edit_ephemeral_message_reply_markup(
         &self,
@@ -2389,6 +2415,55 @@ where
         message_id: MessageId,
     ) -> ErasedRequest<'a, DeclineSuggestedPost, Self::Err> {
         Requester::decline_suggested_post(self, chat_id, message_id).erase()
+    }
+
+    fn edit_ephemeral_message_text(
+        &self,
+        chat_id: Recipient,
+        receiver_user_id: UserId,
+        ephemeral_message_id: EphemeralMessageId,
+        text: String,
+    ) -> ErasedRequest<'a, EditEphemeralMessageText, Self::Err> {
+        Requester::edit_ephemeral_message_text(
+            self,
+            chat_id,
+            receiver_user_id,
+            ephemeral_message_id,
+            text,
+        )
+        .erase()
+    }
+
+    fn edit_ephemeral_message_media(
+        &self,
+        chat_id: Recipient,
+        receiver_user_id: UserId,
+        ephemeral_message_id: EphemeralMessageId,
+        media: InputMedia,
+    ) -> ErasedRequest<'a, EditEphemeralMessageMedia, Self::Err> {
+        Requester::edit_ephemeral_message_media(
+            self,
+            chat_id,
+            receiver_user_id,
+            ephemeral_message_id,
+            media,
+        )
+        .erase()
+    }
+
+    fn edit_ephemeral_message_caption(
+        &self,
+        chat_id: Recipient,
+        receiver_user_id: UserId,
+        ephemeral_message_id: EphemeralMessageId,
+    ) -> ErasedRequest<'a, EditEphemeralMessageCaption, Self::Err> {
+        Requester::edit_ephemeral_message_caption(
+            self,
+            chat_id,
+            receiver_user_id,
+            ephemeral_message_id,
+        )
+        .erase()
     }
 
     fn edit_ephemeral_message_reply_markup(

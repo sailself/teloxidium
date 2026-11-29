@@ -1,4 +1,4 @@
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize};
 
 use crate::types::{Animation, Audio, Location, PhotoSize, RichText, Video, Voice};
 
@@ -45,7 +45,7 @@ pub enum RichBlockTableCellValign {
 ///
 /// [The official docs](https://core.telegram.org/bots/api#richblocktablecell).
 #[serde_with::skip_serializing_none]
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize)]
 #[cfg_attr(test, derive(schemars::JsonSchema))]
 pub struct RichBlockTableCell {
     /// Text in the cell. If omitted, then the cell is invisible.
@@ -61,6 +61,38 @@ pub struct RichBlockTableCell {
     pub align: RichBlockTableCellAlign,
     /// Vertical cell content alignment.
     pub valign: RichBlockTableCellValign,
+}
+
+#[derive(Deserialize)]
+struct RichBlockTableCellRaw {
+    text: Option<RichText>,
+    #[serde(default)]
+    is_header: bool,
+    colspan: Option<u32>,
+    rowspan: Option<u32>,
+    align: Option<RichBlockTableCellAlign>,
+    valign: Option<RichBlockTableCellValign>,
+}
+
+impl<'de> Deserialize<'de> for RichBlockTableCell {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: Deserializer<'de>,
+    {
+        let raw = RichBlockTableCellRaw::deserialize(deserializer)?;
+        Ok(Self {
+            text: raw.text,
+            is_header: raw.is_header,
+            colspan: raw.colspan,
+            rowspan: raw.rowspan,
+            align: raw.align.unwrap_or(if raw.is_header {
+                RichBlockTableCellAlign::Center
+            } else {
+                RichBlockTableCellAlign::Left
+            }),
+            valign: raw.valign.unwrap_or(RichBlockTableCellValign::Middle),
+        })
+    }
 }
 
 /// Ordering marker type for a [`RichBlockListItem`].

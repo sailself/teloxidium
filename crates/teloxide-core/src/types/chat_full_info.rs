@@ -113,6 +113,9 @@ pub struct ChatFullInfo {
     /// The bot that processes join request queries in the chat. The field is
     /// only available to chat administrators.
     pub guard_bot: Option<User>,
+
+    /// The community to which the chat belongs.
+    pub community: Option<crate::types::Community>,
 }
 
 #[serde_with::skip_serializing_none]
@@ -807,6 +810,7 @@ mod tests {
             unique_gift_colors: None,
             paid_message_star_count: None,
             guard_bot: None,
+            community: None,
         };
         let actual = from_str(
             r#"{
@@ -875,6 +879,7 @@ mod tests {
             unique_gift_colors: None,
             paid_message_star_count: None,
             guard_bot: None,
+            community: None,
         };
         eprintln!("{}", to_string(&chat).unwrap());
         assert_eq!(
@@ -941,6 +946,7 @@ mod tests {
             unique_gift_colors: None,
             paid_message_star_count: None,
             guard_bot: None,
+            community: None,
         };
 
         let json = to_string(&chat).unwrap();
@@ -1051,6 +1057,34 @@ mod tests {
 
         let chat: ChatFullInfo = from_str(json).unwrap();
         assert_eq!(chat.guard_bot.as_ref().map(|u| u.id.0), Some(9001));
+        let roundtrip: ChatFullInfo = from_str(&to_string(&chat).unwrap()).unwrap();
+        assert_eq!(chat, roundtrip);
+    }
+
+    #[test]
+    fn bot_api_10_2_community_roundtrip() {
+        let json = r#"{
+            "id": -100999,
+            "type": "supergroup",
+            "title": "Community Chat",
+            "accent_color_id": 1,
+            "max_reaction_count": 5,
+            "community": {
+                "id": 9007199254740991,
+                "name": "Builders"
+            },
+            "accepted_gift_types": {
+                "unlimited_gifts": false,
+                "limited_gifts": false,
+                "unique_gifts": false,
+                "premium_subscription": false,
+                "gifts_from_channels": false
+            }
+        }"#;
+
+        let chat: ChatFullInfo = from_str(json).unwrap();
+        assert_eq!(chat.community.as_ref().map(|c| c.id.0), Some(9_007_199_254_740_991));
+        assert_eq!(chat.community.as_ref().map(|c| c.name.as_str()), Some("Builders"));
         let roundtrip: ChatFullInfo = from_str(&to_string(&chat).unwrap()).unwrap();
         assert_eq!(chat, roundtrip);
     }

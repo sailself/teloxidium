@@ -40,7 +40,7 @@
 //! [github]: https://github.com/WaffleLapkin/tg-methods-schema
 
 Schema(
-    api_version: ApiVersion(ver: "10.1", date: "June 11, 2026"),
+    api_version: ApiVersion(ver: "10.2", date: "July 14, 2026"),
     methods: [
         Method(
             names: ("getUpdates", "GetUpdates", "get_updates"),
@@ -425,7 +425,7 @@ Schema(
                 Param(
                     name: "rich_message",
                     ty: RawTy("InputRichMessage"),
-                    descr: Doc(md: "The partial message to be streamed"),
+                    descr: Doc(md: "The partial message to be streamed. Direct upload of new files and explicit upload of files by a URL aren't supported."),
                 ),
             ],
         ),
@@ -4809,7 +4809,7 @@ Schema(
                 Param(
                     name: "rich_message",
                     ty: Option(RawTy("InputRichMessage")),
-                    descr: Doc(md: "New rich content of the message; required if text isn't specified"),
+                    descr: Doc(md: "New rich content of the message; required if text isn't specified. Direct upload of new files and explicit upload of files by a URL aren't supported when an inline message is edited."),
                 ),
                 Param(
                     name: "reply_markup",
@@ -4873,7 +4873,7 @@ Schema(
                 Param(
                     name: "rich_message",
                     ty: Option(RawTy("InputRichMessage")),
-                    descr: Doc(md: "New rich content of the message; required if text isn't specified"),
+                    descr: Doc(md: "New rich content of the message; required if text isn't specified. Direct upload of new files and explicit upload of files by a URL aren't supported when an inline message is edited."),
                 ),
                 Param(
                     name: "reply_markup",
@@ -5197,6 +5197,148 @@ Schema(
                     name: "comment",
                     ty: Option(String),
                     descr: Doc(md: "Comment for the creator of the suggested post; 0-128 characters")
+                ),
+            ],
+        ),
+        Method(
+            names: ("editEphemeralMessageText", "EditEphemeralMessageText", "edit_ephemeral_message_text"),
+            return_ty: True,
+            doc: Doc(md: "Use this method to edit an ephemeral text message. Note that it is not guaranteed that the user will receive the message edit event, especially if they are offline. Returns _True_ on success."),
+            tg_doc: "https://core.telegram.org/bots/api#editephemeralmessagetext",
+            tg_category: "Updating messages",
+            params: [
+                Param(
+                    name: "chat_id",
+                    ty: RawTy("Recipient"),
+                    descr: Doc(md: "Unique identifier for the target chat or username of the target supergroup in the format `@username`"),
+                ),
+                Param(
+                    name: "receiver_user_id",
+                    ty: RawTy("UserId"),
+                    descr: Doc(md: "Identifier of the user who received the message"),
+                ),
+                Param(
+                    name: "ephemeral_message_id",
+                    ty: RawTy("EphemeralMessageId"),
+                    descr: Doc(md: "Identifier of the ephemeral message to edit"),
+                ),
+                Param(
+                    name: "text",
+                    ty: String,
+                    descr: Doc(md: "New text of the message, 1-4096 characters after entity parsing"),
+                ),
+                Param(
+                    name: "parse_mode",
+                    ty: Option(RawTy("ParseMode")),
+                    descr: Doc(
+                        md: "Mode for parsing entities in the message text. See [formatting options] for more details.",
+                        md_links: {"formatting options": "https://core.telegram.org/bots/api#formatting-options"},
+                    ),
+                ),
+                Param(
+                    name: "entities",
+                    ty: Option(ArrayOf(RawTy("MessageEntity"))),
+                    descr: Doc(md: "List of special entities that appear in message text, which can be specified instead of _parse\\_mode_"),
+                ),
+                Param(
+                    name: "link_preview_options",
+                    ty: Option(RawTy("LinkPreviewOptions")),
+                    descr: Doc(md: "Link preview generation options for the message"),
+                ),
+                Param(
+                    name: "reply_markup",
+                    ty: Option(RawTy("InlineKeyboardMarkup")),
+                    descr: Doc(
+                        md: "A JSON-serialized object for an [inline keyboard].",
+                        md_links: {"inline keyboard": "https://core.telegram.org/bots#inline-keyboards-and-on-the-fly-updating"},
+                    ),
+                ),
+            ],
+        ),
+        Method(
+            names: ("editEphemeralMessageMedia", "EditEphemeralMessageMedia", "edit_ephemeral_message_media"),
+            return_ty: True,
+            doc: Doc(md: "Use this method to edit the media of an ephemeral message. Note that it is not guaranteed that the user will receive the message edit event, especially if they are offline. Returns _True_ on success."),
+            tg_doc: "https://core.telegram.org/bots/api#editephemeralmessagemedia",
+            tg_category: "Updating messages",
+            params: [
+                Param(
+                    name: "chat_id",
+                    ty: RawTy("Recipient"),
+                    descr: Doc(md: "Unique identifier for the target chat or username of the target supergroup in the format `@username`"),
+                ),
+                Param(
+                    name: "receiver_user_id",
+                    ty: RawTy("UserId"),
+                    descr: Doc(md: "Identifier of the user who received the message"),
+                ),
+                Param(
+                    name: "ephemeral_message_id",
+                    ty: RawTy("EphemeralMessageId"),
+                    descr: Doc(md: "Identifier of the ephemeral message to edit"),
+                ),
+                Param(
+                    name: "media",
+                    ty: RawTy("InputMedia"),
+                    descr: Doc(md: "A JSON-serialized object for the new media content of the message. Direct upload of new files via `attach://` requires Bot API 10.3 or newer (Bot API 10.2 servers accept `file_id` or HTTP URLs)."),
+                ),
+                Param(
+                    name: "reply_markup",
+                    ty: Option(RawTy("InlineKeyboardMarkup")),
+                    descr: Doc(
+                        md: "A JSON-serialized object for an [inline keyboard].",
+                        md_links: {"inline keyboard": "https://core.telegram.org/bots#inline-keyboards-and-on-the-fly-updating"},
+                    ),
+                ),
+            ],
+        ),
+        Method(
+            names: ("editEphemeralMessageCaption", "EditEphemeralMessageCaption", "edit_ephemeral_message_caption"),
+            return_ty: True,
+            doc: Doc(md: "Use this method to edit the caption of an ephemeral message. Note that it is not guaranteed that the user will receive the message edit event, especially if they are offline. Returns _True_ on success."),
+            tg_doc: "https://core.telegram.org/bots/api#editephemeralmessagecaption",
+            tg_category: "Updating messages",
+            params: [
+                Param(
+                    name: "chat_id",
+                    ty: RawTy("Recipient"),
+                    descr: Doc(md: "Unique identifier for the target chat or username of the target supergroup in the format `@username`"),
+                ),
+                Param(
+                    name: "receiver_user_id",
+                    ty: RawTy("UserId"),
+                    descr: Doc(md: "Identifier of the user who received the message"),
+                ),
+                Param(
+                    name: "ephemeral_message_id",
+                    ty: RawTy("EphemeralMessageId"),
+                    descr: Doc(md: "Identifier of the ephemeral message to edit"),
+                ),
+                Param(
+                    name: "caption",
+                    ty: Option(String),
+                    descr: Doc(md: "New caption of the message, 0-1024 characters after entities parsing"),
+                ),
+                Param(
+                    name: "parse_mode",
+                    ty: Option(RawTy("ParseMode")),
+                    descr: Doc(
+                        md: "Mode for parsing entities in the message caption. See [formatting options] for more details.",
+                        md_links: {"formatting options": "https://core.telegram.org/bots/api#formatting-options"},
+                    ),
+                ),
+                Param(
+                    name: "caption_entities",
+                    ty: Option(ArrayOf(RawTy("MessageEntity"))),
+                    descr: Doc(md: "List of special entities that appear in the caption, which can be specified instead of _parse\\_mode_"),
+                ),
+                Param(
+                    name: "reply_markup",
+                    ty: Option(RawTy("InlineKeyboardMarkup")),
+                    descr: Doc(
+                        md: "A JSON-serialized object for an [inline keyboard].",
+                        md_links: {"inline keyboard": "https://core.telegram.org/bots#inline-keyboards-and-on-the-fly-updating"},
+                    ),
                 ),
             ],
         ),

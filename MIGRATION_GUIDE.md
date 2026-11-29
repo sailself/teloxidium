@@ -3,6 +3,23 @@ Note that the list of required changes is not fully exhaustive and it may lack s
 
 ## unreleased
 
+## 0.24 -> 0.25
+
+### teloxide-core & teloxide
+
+- **`SendRichMessage` & `EditMessageText` request types:**
+  - Switched `Bot::SendRichMessage` and `Bot::EditMessageText` from `JsonRequest<...>` to `MultipartRequest<...>` so attached files inside `InputRichMessage::media` upload via multipart. `ErasedRequester` return types remain `ErasedRequest<...>`; update code matching `Requester::SendRichMessage` or `Requester::EditMessageText` directly as `JsonRequest<...>`.
+- **`ReplyParameters`:**
+  - `ReplyParameters::message_id` is now `Option<MessageId>` instead of `MessageId` (alongside the new `ephemeral_message_id: Option<EphemeralMessageId>`). Update callers reading `params.message_id` or constructing `ReplyParameters` struct literals. When using `ReplyParameters::ephemeral(ephemeral_message_id)`, the outgoing reply must itself be sent as an ephemeral message (e.g. via `SendMessage::ephemeral_message_parameters` on Bot API 10.3+ servers, as Bot API 10.2 local servers used top-level `receiver_user_id`), otherwise Telegram drops the ephemeral reply target and sends a normal message.
+- **`InputRichMessage` & `InputRichMessageContent` (`Eq`, `Hash`, & new fields):**
+  - Dropped `Eq` and `Hash` from `InputRichMessage`, `InputRichMessageContent`, `SendRichMessage`, `SendRichMessageDraft`, `EditMessageText`, and `EditMessageTextInline` (because `InputFile` only implements `PartialEq`), and added `blocks: Option<Vec<InputRichBlock>>` and `media: Option<Vec<InputRichMessageMedia>>` to `InputRichMessage`. Update exhaustive struct literals and remove any `HashSet`/`HashMap` keys or `Eq`/`Hash` bounds on these types.
+- **New `#[non_exhaustive]` / enum variants:**
+  - Added `MessageKind::{CommunityChatAdded, CommunityChatRemoved}`, `UpdateKind::Subscription`, and `AllowedUpdate::Subscription`. Update exhaustive `match` arms.
+- **New struct fields (`BotCommand`, `ChatFullInfo`):**
+  - Added `is_ephemeral: bool` (`#[serde(default)]`) to `BotCommand` and `community: Option<Community>` to `ChatFullInfo`. Update exhaustive struct literals.
+- **Custom `Requester` implementations:**
+  - Must implement `EditEphemeralMessageText` (`edit_ephemeral_message_text`), `EditEphemeralMessageMedia` (`edit_ephemeral_message_media`), and `EditEphemeralMessageCaption` (`edit_ephemeral_message_caption`) associated types and methods.
+
 ## 0.23 -> 0.24
 
 ### teloxide-core & teloxide

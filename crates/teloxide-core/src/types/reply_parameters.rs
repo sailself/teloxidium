@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-use crate::types::{ChecklistTaskId, MessageEntity, MessageId, Recipient};
+use crate::types::{ChecklistTaskId, EphemeralMessageId, MessageEntity, MessageId, Recipient};
 
 /// Describes reply parameters for the message that is being sent.
 #[serde_with::skip_serializing_none]
@@ -8,11 +8,21 @@ use crate::types::{ChecklistTaskId, MessageEntity, MessageId, Recipient};
 #[cfg_attr(test, derive(schemars::JsonSchema))]
 pub struct ReplyParameters {
     /// Identifier of the message that will be replied to in the current chat,
-    /// or in the chat _chat\_id_ if it is specified
+    /// or in the chat _chat\_id_ if it is specified. Required if
+    /// `ephemeral_message_id` isn't specified.
     // Issue https://github.com/teloxide/teloxide/issues/1135
-    #[serde(with = "crate::types::msg_id_as_int")]
-    #[cfg_attr(test, schemars(with = "i32"))]
-    pub message_id: MessageId,
+    #[serde(default, with = "crate::types::option_msg_id_as_int")]
+    #[cfg_attr(test, schemars(with = "Option<i32>"))]
+    pub message_id: Option<MessageId>,
+    /// Identifier of the incoming ephemeral message that will be replied to in
+    /// the current chat. A reply to an ephemeral message must itself be sent as
+    /// an ephemeral message (for example, via
+    /// [`SendMessage::ephemeral_message_parameters`](crate::payloads::SendMessage::ephemeral_message_parameters)
+    /// on Bot API 10.3+ servers); otherwise Telegram ignores the ephemeral
+    /// reply target and delivers a normal message. Ephemeral messages may only
+    /// be replied to within 15 seconds of being sent. Required if `message_id`
+    /// isn't specified.
+    pub ephemeral_message_id: Option<EphemeralMessageId>,
     /// If the message to be replied to is from a different chat, unique
     /// identifier for the chat or username of the channel (in the format
     /// `@channelusername`). Not supported for messages sent on behalf of a
@@ -48,7 +58,26 @@ pub struct ReplyParameters {
 
 impl ReplyParameters {
     pub fn new(message_id: MessageId) -> Self {
-        Self { message_id, ..Self::default() }
+        Self { message_id: Some(message_id), ..Self::default() }
+    }
+
+    /// Creates reply parameters targeting an incoming ephemeral message.
+    ///
+    /// Note that a reply to an ephemeral message must itself be sent as an
+    /// ephemeral message (for example, with
+    /// [`SendMessage::ephemeral_message_parameters`](crate::payloads::SendMessage::ephemeral_message_parameters)
+    /// on Bot API 10.3+ servers) and sent within 15 seconds, otherwise Telegram
+    /// drops the ephemeral reply target and sends a regular chat message.
+    #[must_use]
+    pub fn ephemeral(ephemeral_message_id: EphemeralMessageId) -> Self {
+        Self { ephemeral_message_id: Some(ephemeral_message_id), ..Self::default() }
+    }
+
+    /// Setter for the `ephemeral_message_id` field.
+    #[must_use]
+    pub const fn ephemeral_message_id(mut self, ephemeral_message_id: EphemeralMessageId) -> Self {
+        self.ephemeral_message_id = Some(ephemeral_message_id);
+        self
     }
 
     /// Setter for the `chat_id` field
@@ -99,5 +128,12 @@ mod tests {
         assert_eq!(json, r#"{"message_id":10,"poll_option_id":"opt-1"}"#);
         let parsed: ReplyParameters = serde_json::from_str(&json).unwrap();
         assert_eq!(parsed, with_option);
+
+        let eph = ReplyParameters::ephemeral(EphemeralMessageId(77));
+        let eph_json = serde_json::to_string(&eph).unwrap();
+        assert_eq!(eph_json, r#"{"ephemeral_message_id":77}"#);
+        let eph_parsed: ReplyParameters = serde_json::from_str(&eph_json).unwrap();
+        assert_eq!(eph_parsed, eph);
+        assert_eq!(eph_parsed.message_id, None);
     }
 }

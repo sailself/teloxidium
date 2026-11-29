@@ -11,7 +11,7 @@ impl_payload! {
     /// Use this method to send rich messages. On success, the sent [`Message`] is returned.
     ///
     /// [`Message`]: crate::types::Message
-    #[derive(Debug, PartialEq, Eq, Hash, Clone, Serialize)]
+    #[derive(Debug, PartialEq, Clone, Serialize)]
     pub SendRichMessage (SendRichMessageSetters) => Message {
         required {
             /// Unique identifier for the target chat or username of the target bot, supergroup, or channel in the format `@username`

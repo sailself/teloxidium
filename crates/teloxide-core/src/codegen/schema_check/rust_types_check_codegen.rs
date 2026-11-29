@@ -1048,6 +1048,13 @@ mod tests {
                 object: "ChatMember".to_owned(),
                 field_name: "status".to_owned(),
             },
+            // InputRichMessageMedia::media is an internally-tagged enum whose union
+            // membership is checked directly by
+            // `test_rich_text_and_rich_block_unions_match_schema`
+            Exception::IgnoreObjectField {
+                object: "InputRichMessageMedia".to_owned(),
+                field_name: "media".to_owned(),
+            },
         ]);
 
         // Some TBA types exist, but don't actually do anything
@@ -1058,10 +1065,12 @@ mod tests {
         let mut objects_exceptions = Exceptions::new(vec![
             // Update has custom serialization, and it probably won't be wrong any time soon
             Exception::RemoveObjectFromChecking { object: "Update".to_owned() },
-            // RichText and RichBlock are recursive/untagged/tagged enums checked via their
-            // concrete node structs
+            // RichText, RichBlock, and InputRichBlock are recursive/untagged/tagged enums checked
+            // via their concrete node structs and
+            // `test_rich_text_and_rich_block_unions_match_schema`
             Exception::RemoveObjectFromChecking { object: "RichText".to_owned() },
             Exception::RemoveObjectFromChecking { object: "RichBlock".to_owned() },
+            Exception::RemoveObjectFromChecking { object: "InputRichBlock".to_owned() },
             // They are in a single struct
             Exception::RemoveObjectFromChecking { object: "MessageOriginUser".to_owned() },
             Exception::RemoveObjectFromChecking { object: "MessageOriginHiddenUser".to_owned() },
@@ -1233,7 +1242,7 @@ fn test_rust_objects() {{
 
         use serde_json::Value;
 
-        use crate::types::{RichBlock, RichText};
+        use crate::types::{InputRichBlock, InputRichMessageMediaKind, RichBlock, RichText};
 
         fn extract_tagged_variants(union_schema: &Value) -> BTreeMap<String, String> {
             let variants = union_schema["oneOf"]
@@ -1386,5 +1395,116 @@ fn test_rust_objects() {{
                 "RichText variant {api_ref} in custom_v2.json missing from Rust RichTextFormatted"
             );
         }
+
+        let input_divider = api_schema
+            .objects
+            .iter()
+            .find(|obj| obj.name == "InputRichBlockDivider")
+            .expect("InputRichBlockDivider missing from custom_v2.json");
+        match &input_divider.data {
+            ObjectData::Properties { properties } => {
+                assert!(
+                    properties.iter().any(|prop| prop.name == "type" && prop.required),
+                    "InputRichBlockDivider must require `type` property"
+                );
+            }
+            other => {
+                panic!("expected InputRichBlockDivider ObjectData::Properties, got {other:?}")
+            }
+        }
+
+        let input_block_obj = api_schema
+            .objects
+            .iter()
+            .find(|obj| obj.name == "InputRichBlock")
+            .expect("InputRichBlock missing from custom_v2.json");
+        let api_input_block_refs: Vec<String> = match &input_block_obj.data {
+            ObjectData::AnyOf { any_of } => any_of
+                .iter()
+                .map(|k| match &k.0 {
+                    Kind::Reference { reference } => reference.clone(),
+                    other => {
+                        panic!("unexpected InputRichBlock alternative in custom_v2.json: {other:?}")
+                    }
+                })
+                .collect(),
+            other => panic!("expected InputRichBlock ObjectData::AnyOf, got {other:?}"),
+        };
+
+        let rust_input_block_schema = serde_json::to_value(schema_for!(InputRichBlock)).unwrap();
+        let rust_input_block_variants = extract_tagged_variants(&rust_input_block_schema);
+        assert_eq!(rust_input_block_variants.len(), 21);
+        assert_eq!(api_input_block_refs.len(), rust_input_block_variants.len());
+        for api_ref in &api_input_block_refs {
+            assert!(
+                rust_input_block_variants.contains_key(api_ref),
+                "InputRichBlock variant {api_ref} in custom_v2.json missing from Rust \
+                 InputRichBlock"
+            );
+        }
+        assert_eq!(
+            rust_input_block_variants.get("InputRichBlockDivider").map(String::as_str),
+            Some("divider")
+        );
+        assert_eq!(
+            rust_input_block_variants.get("InputRichBlockSectionHeading").map(String::as_str),
+            Some("heading")
+        );
+        assert_eq!(
+            rust_input_block_variants.get("InputRichBlockPreformatted").map(String::as_str),
+            Some("pre")
+        );
+        assert_eq!(
+            rust_input_block_variants.get("InputRichBlockBlockQuotation").map(String::as_str),
+            Some("blockquote")
+        );
+        assert_eq!(
+            rust_input_block_variants.get("InputRichBlockPullQuotation").map(String::as_str),
+            Some("pullquote")
+        );
+
+        let irm_media_obj = api_schema
+            .objects
+            .iter()
+            .find(|obj| obj.name == "InputRichMessageMedia")
+            .expect("InputRichMessageMedia missing from custom_v2.json");
+        let api_media_refs: Vec<String> = match &irm_media_obj.data {
+            ObjectData::Properties { properties } => {
+                let media_prop = properties
+                    .iter()
+                    .find(|p| p.name == "media")
+                    .expect("InputRichMessageMedia.media missing from custom_v2.json");
+                match &media_prop.kind.0 {
+                    Kind::AnyOf { any_of } => any_of
+                        .iter()
+                        .map(|k| match &k.0 {
+                            Kind::Reference { reference } => reference.clone(),
+                            other => {
+                                panic!("unexpected InputRichMessageMedia.media variant: {other:?}")
+                            }
+                        })
+                        .collect(),
+                    other => {
+                        panic!("expected InputRichMessageMedia.media Kind::AnyOf, got {other:?}")
+                    }
+                }
+            }
+            other => panic!("expected InputRichMessageMedia ObjectData::Properties, got {other:?}"),
+        };
+        let rust_media_schema =
+            serde_json::to_value(schema_for!(InputRichMessageMediaKind)).unwrap();
+        let rust_media_variants = extract_tagged_variants(&rust_media_schema);
+        assert_eq!(rust_media_variants.len(), 6);
+        assert_eq!(api_media_refs.len(), rust_media_variants.len());
+        for api_ref in &api_media_refs {
+            assert!(
+                rust_media_variants.contains_key(api_ref),
+                "InputRichMessageMediaKind variant {api_ref} missing from Rust enum"
+            );
+        }
+        assert_eq!(
+            rust_media_variants.get("InputMediaVoiceNote").map(String::as_str),
+            Some("voice_note")
+        );
     }
 }

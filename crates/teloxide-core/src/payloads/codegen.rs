@@ -68,6 +68,7 @@ fn codegen_payloads() {
                     | "EditStory"
                     | "EditMessageMedia"
                     | "EditMessageMediaInline"
+                    | "EditEphemeralMessageMedia"
                     | "CreateNewStickerSet"
             ) {
             "#[derive(Debug, Clone, Serialize)]".to_owned()
@@ -204,6 +205,7 @@ fn eq_hash_suitable(method: &Method) -> bool {
                     && raw != "InputPollOption"
                     && raw != "InputPollMedia"
                     && raw != "InputPollOptionMedia"
+                    && raw != "InputRichMessage"
             }
         }
     }
