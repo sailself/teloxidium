@@ -6,6 +6,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## unreleased
 
+## 0.26.0 - 2026-11-28
+
+### Added
+
+- Support for Telegram Bot API 10.3 (`teloxide-core 0.22.0`): [**BC**]
+  - Add interactive Rich Message buttons & blocks (`RichMessageButton`, `RichMessageButtonKind`, `RichMessageButtonStyle` with `"link"`, `RichTextButton`, `RichBlockButtonsAlign`, `RichBlock{Buttons, ExpandableBlockQuotation, Document}`, `InputRichBlock{Buttons, ExpandableBlockQuotation, Document}`, and `is_compact` on `RichBlockTable`/`InputRichBlockTable`).
+  - Add `ephemeral_message_parameters` to `send_rich_message` and the 12 additional single-message send methods (`send_photo`, `send_live_photo`, `send_audio`, `send_document`, `send_video`, `send_animation`, `send_voice`, `send_video_note`, `send_location`, `send_venue`, `send_contact`, `send_sticker`), backed by a shared `Throttle` callback-only bypass helper.
+  - Add `edit_ephemeral_message_text::rich_message` (making `text` optional and switching `EditEphemeralMessageText` to `MultipartRequest`) and `edit_ephemeral_message_caption::show_caption_above_media`.
+  - Add `can_stop` / `keep_on_stop` on `send_message_draft` / `send_rich_message_draft`, `MessageGenerationStopped`, `UpdateKind::StoppedMessageGeneration`, `AllowedUpdate::StoppedMessageGeneration`, `GetChatId for MessageGenerationStopped`, and `filter_stopped_message_generation`.
+  - Add `CommunityChatJoined`, `MessageKind::CommunityChatJoined`, `Message::community_chat_joined()`, and `filter_community_chat_joined`.
+  - Add `force_reply` on `InlineKeyboardMarkup` & `KeyboardMarkup`, `can_send_welcome_messages` on `ChatAdministratorRights`, `Administrator`, `ChatMemberKind`, and `promote_chat_member`, and `text` / `entities` / `is_private` on `UniqueGiftInfo`.
+
 ## 0.25.0 - 2026-11-28
 
 ### Added

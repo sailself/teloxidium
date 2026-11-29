@@ -15,7 +15,7 @@ impl_payload! {
             pub receiver_user_id: UserId,
             /// Identifier of the ephemeral message to edit
             pub ephemeral_message_id: EphemeralMessageId,
-            /// A JSON-serialized object for the new media content of the message. Direct upload of new files via `attach://` requires Bot API 10.3 or newer (Bot API 10.2 servers accept `file_id` or HTTP URLs).
+            /// A JSON-serialized object for the new media content of the message
             pub media: InputMedia,
         }
         optional {

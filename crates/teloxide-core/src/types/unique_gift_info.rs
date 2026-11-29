@@ -1,4 +1,4 @@
-use crate::types::{OwnedGiftId, UniqueGift};
+use crate::types::{MessageEntity, OwnedGiftId, UniqueGift};
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 
@@ -16,6 +16,17 @@ pub struct UniqueGiftInfo {
     /// for upgrades purchased after the gift was sent, or `Offer` for gifts
     /// bought or sold through gift purchase offers
     pub origin: UniqueGiftOrigin,
+
+    /// Text of the message that was added to the gift
+    pub text: Option<String>,
+
+    /// Special entities that appear in the text
+    pub entities: Option<Vec<MessageEntity>>,
+
+    /// `true`, if the sender and gift text are shown only to the gift receiver;
+    /// otherwise, everyone will be able to see them
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub is_private: bool,
 
     /// For gifts bought from other users, the currency in which the payment for
     /// the gift was done. Currently, one of `"XTR"` for Telegram Stars or
@@ -139,5 +150,19 @@ mod tests {
             data.replace(r#""origin": "upgrade""#, r#""origin": "gifted_upgrade""#);
         let parsed_gifted: UniqueGiftInfo = serde_json::from_str(&gifted_upgrade).unwrap();
         assert_eq!(parsed_gifted.origin, UniqueGiftOrigin::GiftedUpgrade);
+        assert!(!parsed_gifted.is_private);
+        assert_eq!(parsed_gifted.text, None);
+        assert_eq!(parsed_gifted.entities, None);
+
+        let private_text = data.replace(
+            r#""origin": "upgrade""#,
+            r#""origin": "upgrade", "text": "HBD!", "entities": [{"type": "bold", "offset": 0, "length": 4}], "is_private": true"#,
+        );
+        let parsed_private: UniqueGiftInfo = serde_json::from_str(&private_text).unwrap();
+        assert_eq!(parsed_private.text.as_deref(), Some("HBD!"));
+        assert_eq!(parsed_private.entities.as_ref().map(Vec::len), Some(1));
+        assert!(parsed_private.is_private);
+        let reserialized = serde_json::to_value(&parsed_private).unwrap();
+        assert_eq!(serde_json::from_value::<UniqueGiftInfo>(reserialized).unwrap(), parsed_private);
     }
 }

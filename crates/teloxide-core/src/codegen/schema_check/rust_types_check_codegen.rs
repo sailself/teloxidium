@@ -1310,7 +1310,7 @@ fn test_rust_objects() {{
 
         let rust_block_schema = serde_json::to_value(schema_for!(RichBlock)).unwrap();
         let rust_block_variants = extract_tagged_variants(&rust_block_schema);
-        assert_eq!(rust_block_variants.len(), 21);
+        assert_eq!(rust_block_variants.len(), 24);
         assert_eq!(api_block_refs.len(), rust_block_variants.len());
         for api_ref in &api_block_refs {
             assert!(
@@ -1337,6 +1337,18 @@ fn test_rust_objects() {{
         assert_eq!(
             rust_block_variants.get("RichBlockPullQuotation").map(String::as_str),
             Some("pullquote")
+        );
+        assert_eq!(
+            rust_block_variants.get("RichBlockExpandableBlockQuotation").map(String::as_str),
+            Some("expandable_blockquote")
+        );
+        assert_eq!(
+            rust_block_variants.get("RichBlockButtons").map(String::as_str),
+            Some("buttons")
+        );
+        assert_eq!(
+            rust_block_variants.get("RichBlockDocument").map(String::as_str),
+            Some("document")
         );
 
         let rich_text_obj = api_schema
@@ -1387,7 +1399,7 @@ fn test_rust_objects() {{
             .or_else(|| rust_text_schema["definitions"].get("RichTextFormatted"))
             .expect("missing RichTextFormatted schema definition");
         let rust_text_variants = extract_tagged_variants(formatted_schema);
-        assert_eq!(rust_text_variants.len(), 25);
+        assert_eq!(rust_text_variants.len(), 26);
         assert_eq!(api_text_refs.len(), rust_text_variants.len());
         for api_ref in &api_text_refs {
             assert!(
@@ -1395,6 +1407,7 @@ fn test_rust_objects() {{
                 "RichText variant {api_ref} in custom_v2.json missing from Rust RichTextFormatted"
             );
         }
+        assert_eq!(rust_text_variants.get("RichTextButton").map(String::as_str), Some("button"));
 
         let input_divider = api_schema
             .objects
@@ -1433,7 +1446,7 @@ fn test_rust_objects() {{
 
         let rust_input_block_schema = serde_json::to_value(schema_for!(InputRichBlock)).unwrap();
         let rust_input_block_variants = extract_tagged_variants(&rust_input_block_schema);
-        assert_eq!(rust_input_block_variants.len(), 21);
+        assert_eq!(rust_input_block_variants.len(), 24);
         assert_eq!(api_input_block_refs.len(), rust_input_block_variants.len());
         for api_ref in &api_input_block_refs {
             assert!(
@@ -1461,6 +1474,20 @@ fn test_rust_objects() {{
         assert_eq!(
             rust_input_block_variants.get("InputRichBlockPullQuotation").map(String::as_str),
             Some("pullquote")
+        );
+        assert_eq!(
+            rust_input_block_variants
+                .get("InputRichBlockExpandableBlockQuotation")
+                .map(String::as_str),
+            Some("expandable_blockquote")
+        );
+        assert_eq!(
+            rust_input_block_variants.get("InputRichBlockButtons").map(String::as_str),
+            Some("buttons")
+        );
+        assert_eq!(
+            rust_input_block_variants.get("InputRichBlockDocument").map(String::as_str),
+            Some("document")
         );
 
         let irm_media_obj = api_schema

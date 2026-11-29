@@ -149,6 +149,7 @@ define_message_ext! {
     (filter_poll_option_added, Message::poll_option_added),
     (filter_poll_option_deleted, Message::poll_option_deleted),
     (filter_community_chat_added, Message::community_chat_added),
+    (filter_community_chat_joined, Message::community_chat_joined),
     (filter_community_chat_removed, Message::community_chat_removed),
     (filter_video_chat_scheduled, Message::video_chat_scheduled),
     (filter_video_chat_started, Message::video_chat_started),
@@ -201,6 +202,7 @@ define_update_ext! {
     (filter_managed_bot, UpdateKind::ManagedBot, ManagedBot),
     (filter_guest_message, UpdateKind::GuestMessage, GuestMessage),
     (filter_subscription, UpdateKind::Subscription, Subscription),
+    (filter_stopped_message_generation, UpdateKind::StoppedMessageGeneration, StoppedMessageGeneration),
 }
 
 #[cfg(test)]
@@ -599,5 +601,55 @@ mod tests {
             removed_handler.dispatch(deps![removed_msg]).await,
             ControlFlow::Break(true)
         ));
+    }
+
+    #[tokio::test]
+    async fn filter_stopped_message_generation_and_community_joined_dispatch() {
+        use crate::dispatching::dialogue::GetChatId;
+
+        let stopped_update: Update = serde_json::from_str(
+            r#"{
+                "update_id": 60,
+                "stopped_message_generation": {
+                    "chat": { "id": 777, "first_name": "Ada", "type": "private" },
+                    "message_thread_id": 12,
+                    "draft_id": 345
+                }
+            }"#,
+        )
+        .unwrap();
+        assert_eq!(stopped_update.chat_id(), Some(crate::types::ChatId(777)));
+
+        let joined_msg: Update = serde_json::from_str(
+            r#"{
+                "update_id": 61,
+                "message": {
+                    "message_id": 82,
+                    "chat": { "id": -1002, "title": "Lounge", "type": "supergroup" },
+                    "date": 1787500000,
+                    "community_chat_joined": {
+                        "community": { "id": 55, "name": "Founders" }
+                    }
+                }
+            }"#,
+        )
+        .unwrap();
+
+        let stopped_handler =
+            dptree::entry().branch(Update::filter_stopped_message_generation().endpoint(
+                |ev: crate::types::MessageGenerationStopped| async move { ev.draft_id.0 },
+            ));
+        let joined_handler =
+            dptree::entry().branch(Update::filter_message().chain(
+                Message::filter_community_chat_joined().endpoint(
+                    |j: crate::types::CommunityChatJoined| async move { j.community.id.0 },
+                ),
+            ));
+
+        assert!(matches!(
+            stopped_handler.dispatch(deps![stopped_update]).await,
+            ControlFlow::Break(345)
+        ));
+        assert!(matches!(joined_handler.dispatch(deps![joined_msg]).await, ControlFlow::Break(55)));
     }
 }

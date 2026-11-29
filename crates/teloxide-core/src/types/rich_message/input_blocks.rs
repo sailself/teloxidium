@@ -1,9 +1,9 @@
 use serde::{Deserialize, Serialize};
 
 use crate::types::{
-    input_file::InputFileLike, InputFile, InputMediaAnimation, InputMediaAudio, InputMediaPhoto,
-    InputMediaVideo, InputMediaVoiceNote, Location, RichBlockCaption, RichBlockListItemType,
-    RichBlockTableCell, RichText,
+    input_file::InputFileLike, InputFile, InputMediaAnimation, InputMediaAudio, InputMediaDocument,
+    InputMediaPhoto, InputMediaVideo, InputMediaVoiceNote, Location, RichBlockButtonsAlign,
+    RichBlockCaption, RichBlockListItemType, RichBlockTableCell, RichMessageButton, RichText,
 };
 
 /// An item of a list to be sent in an [`InputRichBlockList`].
@@ -53,6 +53,8 @@ pub enum InputRichBlock {
     List(InputRichBlockList),
     #[serde(rename = "blockquote")]
     BlockQuotation(InputRichBlockBlockQuotation),
+    #[serde(rename = "expandable_blockquote")]
+    ExpandableBlockQuotation(InputRichBlockExpandableBlockQuotation),
     #[serde(rename = "pullquote")]
     PullQuotation(InputRichBlockPullQuotation),
     #[serde(rename = "collage")]
@@ -65,10 +67,14 @@ pub enum InputRichBlock {
     Details(InputRichBlockDetails),
     #[serde(rename = "map")]
     Map(InputRichBlockMap),
+    #[serde(rename = "buttons")]
+    Buttons(InputRichBlockButtons),
     #[serde(rename = "animation")]
     Animation(InputRichBlockAnimation),
     #[serde(rename = "audio")]
     Audio(InputRichBlockAudio),
+    #[serde(rename = "document")]
+    Document(InputRichBlockDocument),
     #[serde(rename = "photo")]
     Photo(InputRichBlockPhoto),
     #[serde(rename = "video")]
@@ -90,6 +96,11 @@ impl InputRichBlock {
                 }
             }
             Self::BlockQuotation(quote) => {
+                for block in &quote.blocks {
+                    block.copy_files(into);
+                }
+            }
+            Self::ExpandableBlockQuotation(quote) => {
                 for block in &quote.blocks {
                     block.copy_files(into);
                 }
@@ -121,6 +132,12 @@ impl InputRichBlock {
                     thumb.copy_into(into);
                 }
             }
+            Self::Document(b) => {
+                b.document.media.copy_into(into);
+                if let Some(thumb) = &b.document.thumbnail {
+                    thumb.copy_into(into);
+                }
+            }
             Self::Photo(b) => b.photo.media.copy_into(into),
             Self::Video(b) => {
                 b.video.media.copy_into(into);
@@ -142,6 +159,7 @@ impl InputRichBlock {
             | Self::PullQuotation(_)
             | Self::Table(_)
             | Self::Map(_)
+            | Self::Buttons(_)
             | Self::Thinking(_) => {}
         }
     }
@@ -156,6 +174,11 @@ impl InputRichBlock {
                 }
             }
             Self::BlockQuotation(quote) => {
+                for block in &mut quote.blocks {
+                    block.move_files(into);
+                }
+            }
+            Self::ExpandableBlockQuotation(quote) => {
                 for block in &mut quote.blocks {
                     block.move_files(into);
                 }
@@ -187,6 +210,12 @@ impl InputRichBlock {
                     thumb.move_into(into);
                 }
             }
+            Self::Document(b) => {
+                b.document.media.move_into(into);
+                if let Some(thumb) = &mut b.document.thumbnail {
+                    thumb.move_into(into);
+                }
+            }
             Self::Photo(b) => b.photo.media.move_into(into),
             Self::Video(b) => {
                 b.video.media.move_into(into);
@@ -208,6 +237,7 @@ impl InputRichBlock {
             | Self::PullQuotation(_)
             | Self::Table(_)
             | Self::Map(_)
+            | Self::Buttons(_)
             | Self::Thinking(_) => {}
         }
     }
@@ -309,6 +339,35 @@ pub struct InputRichBlockBlockQuotation {
     pub credit: Option<RichText>,
 }
 
+/// An expandable block quotation to be sent (`<blockquote expandable>`).
+///
+/// Matches Bot API 10.5's `blocks` representation directly.
+///
+/// [The official docs](https://core.telegram.org/bots/api#inputrichblockexpandableblockquotation).
+#[serde_with::skip_serializing_none]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(schemars::JsonSchema))]
+pub struct InputRichBlockExpandableBlockQuotation {
+    /// Content of the block.
+    pub blocks: Vec<InputRichBlock>,
+    /// Credit of the block.
+    pub credit: Option<RichText>,
+}
+
+/// A block containing buttons to be sent (`<tg-button-row>`).
+///
+/// [The official docs](https://core.telegram.org/bots/api#inputrichblockbuttons).
+#[serde_with::skip_serializing_none]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(schemars::JsonSchema))]
+pub struct InputRichBlockButtons {
+    /// List of 1-8 buttons to send.
+    pub buttons: Vec<RichMessageButton>,
+    /// Horizontal alignment of the buttons.
+    #[serde(skip_serializing_if = "RichBlockButtonsAlign::is_none_or_unknown")]
+    pub align: Option<RichBlockButtonsAlign>,
+}
+
 /// A pull quotation with centered text to be sent (`<aside>`).
 ///
 /// [The official docs](https://core.telegram.org/bots/api#inputrichblockpullquotation).
@@ -363,6 +422,9 @@ pub struct InputRichBlockTable {
     /// Pass `true` if the table is striped.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub is_striped: bool,
+    /// Pass `true` if table cells must have smaller indents.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub is_compact: bool,
     /// Caption of the table.
     pub caption: Option<RichText>,
 }
@@ -449,6 +511,7 @@ macro_rules! tagged_input_media_serde {
 
 tagged_input_media_serde!(serde_tagged_animation, InputMediaAnimation, "animation");
 tagged_input_media_serde!(serde_tagged_audio, InputMediaAudio, "audio");
+tagged_input_media_serde!(serde_tagged_document, InputMediaDocument, "document");
 tagged_input_media_serde!(serde_tagged_photo, InputMediaPhoto, "photo");
 tagged_input_media_serde!(serde_tagged_video, InputMediaVideo, "video");
 tagged_input_media_serde!(serde_tagged_voice_note, InputMediaVoiceNote, "voice_note");
@@ -479,6 +542,21 @@ pub struct InputRichBlockAudio {
     #[serde(with = "serde_tagged_audio")]
     #[cfg_attr(test, schemars(with = "InputMediaAudio"))]
     pub audio: InputMediaAudio,
+    /// Caption of the block.
+    pub caption: Option<RichBlockCaption>,
+}
+
+/// A block with a general file to be sent (`<tg-document>`).
+///
+/// [The official docs](https://core.telegram.org/bots/api#inputrichblockdocument).
+#[serde_with::skip_serializing_none]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(schemars::JsonSchema))]
+pub struct InputRichBlockDocument {
+    /// The document. Caption is ignored.
+    #[serde(with = "serde_tagged_document")]
+    #[cfg_attr(test, schemars(with = "InputMediaDocument"))]
+    pub document: InputMediaDocument,
     /// Caption of the block.
     pub caption: Option<RichBlockCaption>,
 }

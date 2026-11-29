@@ -129,7 +129,6 @@ pub enum InlineKeyboardButtonKind {
     Pay(True),
 
     /// A disabled button that does nothing when pressed.
-    #[cfg_attr(test, schemars(skip))]
     Disabled(DisabledButton),
 
     /// A button kind unknown to this version of the library.

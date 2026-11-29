@@ -9,6 +9,28 @@ use crate::{
     types::*,
 };
 
+fn ephemeral_send_chat_id(
+    chat_id: &Recipient,
+    ephemeral: Option<&EphemeralMessageParameters>,
+) -> Option<super::ChatIdHash> {
+    if ephemeral.is_some_and(|params| params.receiver_user_id().is_none()) {
+        return None;
+    }
+    Some(chat_id.into())
+}
+
+macro_rules! f_ephemeral {
+    ($m:ident $this:ident ($($arg:ident : $T:ty),*)) => {
+        ThrottlingRequest {
+            request: Arc::new($this.inner().$m($($arg),*)),
+            chat_id: |payload| {
+                ephemeral_send_chat_id(&payload.chat_id, payload.ephemeral_message_parameters.as_ref())
+            },
+            worker: $this.queue.clone(),
+        }
+    };
+}
+
 macro_rules! f {
     ($m:ident $this:ident ($($arg:ident : $T:ty),*)) => {
         ThrottlingRequest {
@@ -69,35 +91,9 @@ where
 {
     type Err = B::Err;
 
-    type SendMessage = ThrottlingRequest<B::SendMessage>;
-
-    fn send_message<C, T>(&self, chat_id: C, text: T) -> Self::SendMessage
-    where
-        C: Into<Recipient>,
-        T: Into<String>,
-    {
-        ThrottlingRequest {
-            request: Arc::new(self.inner().send_message(chat_id, text)),
-            chat_id: |payload| {
-                if payload
-                    .ephemeral_message_parameters
-                    .as_ref()
-                    .is_some_and(|params| params.receiver_user_id().is_none())
-                {
-                    return None;
-                }
-                Some((&payload.chat_id).into())
-            },
-            worker: self.queue.clone(),
-        }
-    }
-
     requester_forward! {
+        send_message,
         send_rich_message,
-        forward_message,
-        forward_messages,
-        copy_message,
-        copy_messages,
         send_photo,
         send_live_photo,
         send_audio,
@@ -106,15 +102,23 @@ where
         send_animation,
         send_voice,
         send_video_note,
-        send_paid_media,
-        send_media_group,
         send_location,
         send_venue,
         send_contact,
+        send_sticker
+        => f_ephemeral, fty
+    }
+
+    requester_forward! {
+        forward_message,
+        forward_messages,
+        copy_message,
+        copy_messages,
+        send_paid_media,
+        send_media_group,
         send_poll,
         send_checklist,
         send_dice,
-        send_sticker,
         send_invoice,
         send_game
         => f, fty
@@ -307,7 +311,12 @@ download_forward! {
 mod tests {
     use crate::{
         adaptors::{throttle::Limits, Throttle},
-        payloads::{SendMessageDraftSetters, SendMessageSetters},
+        payloads::{
+            SendAnimationSetters, SendAudioSetters, SendContactSetters, SendDocumentSetters,
+            SendLivePhotoSetters, SendLocationSetters, SendMessageDraftSetters, SendMessageSetters,
+            SendPhotoSetters, SendRichMessageSetters, SendStickerSetters, SendVenueSetters,
+            SendVideoNoteSetters, SendVideoSetters, SendVoiceSetters,
+        },
         requests::{HasPayload, Requester},
         types::{ChatId, DraftId, EphemeralMessageParameters, InputFile, InputRichMessage, UserId},
         Bot,
@@ -360,5 +369,46 @@ mod tests {
         let draft: crate::requests::JsonRequest<crate::payloads::SendRichMessageDraft> =
             bot.send_rich_message_draft(ChatId(42), DraftId(3), InputRichMessage::markdown("..."));
         assert_eq!(draft.payload_ref().chat_id, ChatId(42));
+    }
+
+    #[test]
+    fn all_14_ephemeral_capable_sends_share_callback_throttle_key_behavior() {
+        let (bot, _worker) = Throttle::new(Bot::new("test-token"), Limits::default());
+        let chat = ChatId(-10088);
+        let expected = Some((&crate::types::Recipient::from(chat)).into());
+        let cb = EphemeralMessageParameters::for_callback("cb-1".into());
+        let cb_user = cb.clone().with_receiver_user_id(UserId(9));
+
+        macro_rules! check_ephemeral_throttle {
+            ($req_expr:expr) => {{
+                let regular = $req_expr;
+                assert_eq!((regular.chat_id)(regular.payload_ref()), expected);
+
+                let callback_only = $req_expr.ephemeral_message_parameters(cb.clone());
+                assert_eq!((callback_only.chat_id)(callback_only.payload_ref()), None);
+
+                let with_user = $req_expr.ephemeral_message_parameters(cb_user.clone());
+                assert_eq!((with_user.chat_id)(with_user.payload_ref()), expected);
+            }};
+        }
+
+        check_ephemeral_throttle!(bot.send_message(chat, "hi"));
+        check_ephemeral_throttle!(bot.send_rich_message(chat, InputRichMessage::markdown("hi")));
+        check_ephemeral_throttle!(bot.send_photo(chat, InputFile::file_id("p".into())));
+        check_ephemeral_throttle!(bot.send_live_photo(
+            chat,
+            InputFile::file_id("lv".into()),
+            InputFile::file_id("lp".into())
+        ));
+        check_ephemeral_throttle!(bot.send_audio(chat, InputFile::file_id("a".into())));
+        check_ephemeral_throttle!(bot.send_document(chat, InputFile::file_id("d".into())));
+        check_ephemeral_throttle!(bot.send_video(chat, InputFile::file_id("v".into())));
+        check_ephemeral_throttle!(bot.send_animation(chat, InputFile::file_id("an".into())));
+        check_ephemeral_throttle!(bot.send_voice(chat, InputFile::file_id("vo".into())));
+        check_ephemeral_throttle!(bot.send_video_note(chat, InputFile::file_id("vn".into())));
+        check_ephemeral_throttle!(bot.send_location(chat, 1.0, 2.0));
+        check_ephemeral_throttle!(bot.send_venue(chat, 1.0, 2.0, "T", "A"));
+        check_ephemeral_throttle!(bot.send_contact(chat, "+123456", "Ada"));
+        check_ephemeral_throttle!(bot.send_sticker(chat, InputFile::file_id("st".into())));
     }
 }

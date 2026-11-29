@@ -3,8 +3,8 @@
 use serde::Serialize;
 
 use crate::types::{
-    BusinessConnectionId, EffectId, InputRichMessage, Message, Recipient, ReplyMarkup,
-    ReplyParameters, SuggestedPostParameters, ThreadId,
+    BusinessConnectionId, EffectId, EphemeralMessageParameters, InputRichMessage, Message,
+    Recipient, ReplyMarkup, ReplyParameters, SuggestedPostParameters, ThreadId,
 };
 
 impl_payload! {
@@ -26,6 +26,8 @@ impl_payload! {
             pub message_thread_id: ThreadId,
             /// Identifier of the direct messages topic to which the message will be sent; required if the message is sent to a direct messages chat
             pub direct_messages_topic_id: i64,
+            /// A JSON-serialized object containing the parameters of the ephemeral message to send
+            pub ephemeral_message_parameters: EphemeralMessageParameters,
             /// Sends the message [silently]. Users will receive a notification with no sound.
             ///
             /// [silently]: https://telegram.org/blog/channels-2-0#silent-messages

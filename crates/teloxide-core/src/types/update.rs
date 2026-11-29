@@ -5,8 +5,9 @@ use serde_json::Value;
 use crate::types::{
     BotSubscriptionUpdated, BusinessConnection, BusinessMessagesDeleted, CallbackQuery, Chat,
     ChatBoostRemoved, ChatBoostUpdated, ChatJoinRequest, ChatMemberUpdated, ChosenInlineResult,
-    InlineQuery, ManagedBotUpdated, Message, MessageReactionCountUpdated, MessageReactionUpdated,
-    PaidMediaPurchased, Poll, PollAnswer, PreCheckoutQuery, ShippingQuery, User,
+    InlineQuery, ManagedBotUpdated, Message, MessageGenerationStopped, MessageReactionCountUpdated,
+    MessageReactionUpdated, PaidMediaPurchased, Poll, PollAnswer, PreCheckoutQuery, ShippingQuery,
+    User,
 };
 
 /// This [object] represents an incoming update.
@@ -163,6 +164,9 @@ pub enum UpdateKind {
     /// A user payment subscription toward the current bot has changed.
     Subscription(BotSubscriptionUpdated),
 
+    /// A user asked the bot to stop the generation of a message.
+    StoppedMessageGeneration(MessageGenerationStopped),
+
     /// An error that happened during deserialization.
     ///
     /// This allows `teloxide` to continue working even if telegram adds a new
@@ -210,9 +214,11 @@ impl Update {
             ManagedBot(m) => &m.user,
             Subscription(s) => &s.user,
 
-            MessageReactionCount(_) | DeletedBusinessMessages(_) | Poll(_) | Error(_) => {
-                return None
-            }
+            MessageReactionCount(_)
+            | DeletedBusinessMessages(_)
+            | Poll(_)
+            | StoppedMessageGeneration(_)
+            | Error(_) => return None,
         };
 
         Some(from)
@@ -314,6 +320,7 @@ impl Update {
             | UpdateKind::MessageReactionCount(_)
             | UpdateKind::BusinessConnection(_)
             | UpdateKind::DeletedBusinessMessages(_)
+            | UpdateKind::StoppedMessageGeneration(_)
             | UpdateKind::Error(_) => i5(empty()),
         }
     }
@@ -340,6 +347,7 @@ impl Update {
             ChatBoost(b) => &b.chat,
             RemovedChatBoost(b) => &b.chat,
             DeletedBusinessMessages(m) => &m.chat,
+            StoppedMessageGeneration(m) => &m.chat,
 
             InlineQuery(_)
             | BusinessConnection(_)
@@ -478,6 +486,10 @@ impl<'de> Deserialize<'de> for UpdateKind {
                             .next_value::<BotSubscriptionUpdated>()
                             .ok()
                             .map(UpdateKind::Subscription),
+                        "stopped_message_generation" => map
+                            .next_value::<MessageGenerationStopped>()
+                            .ok()
+                            .map(UpdateKind::StoppedMessageGeneration),
                         _ => Some(empty_error()),
                     })
                     .unwrap_or_else(empty_error);
@@ -557,6 +569,9 @@ impl Serialize for UpdateKind {
                 s.serialize_newtype_variant(name, 24, "guest_message", v)
             }
             UpdateKind::Subscription(v) => s.serialize_newtype_variant(name, 25, "subscription", v),
+            UpdateKind::StoppedMessageGeneration(v) => {
+                s.serialize_newtype_variant(name, 26, "stopped_message_generation", v)
+            }
             UpdateKind::Error(v) => v.serialize(s),
         }
     }
@@ -1520,16 +1535,25 @@ mod test {
                                 "rarity_per_mille": 10
                             }
                         },
-                        "origin": "future_origin"
+                        "origin": "future_origin",
+                        "text": "From @friend",
+                        "entities": [{
+                            "type": "text_mention",
+                            "offset": 5,
+                            "length": 7,
+                            "user": { "id": 999, "is_bot": false, "first_name": "Friend" }
+                        }]
                     }
                 }
             }"#,
         )
         .unwrap();
+        assert_eq!(gift_upd.mentioned_users().map(|u| u.id.0).collect::<Vec<_>>(), [999]);
         let UpdateKind::Message(gift_msg) = gift_upd.kind else { panic!("expected Message") };
         let ug_info = gift_msg.unique_gift_info().expect("expected unique_gift_info");
         assert_eq!(ug_info.origin, UniqueGiftOrigin::Unknown);
         assert_eq!(ug_info.gift.model.rarity, Some(UniqueGiftModelRarity::Unknown));
+        assert_eq!(gift_msg.mentioned_users().map(|u| u.id.0).collect::<Vec<_>>(), [999]);
     }
 
     #[test]
@@ -1560,5 +1584,96 @@ mod test {
         assert_eq!(serialized["subscription"]["state"], "active");
         let roundtrip: Update = serde_json::from_value(serialized).unwrap();
         assert_eq!(update, roundtrip);
+    }
+
+    #[test]
+    fn bot_api_10_3_stopped_generation_community_joined_and_rich_button_updates() {
+        use crate::types::{
+            MessageKind, RichMessageButtonKind, RichMessageButtonStyle, RichText, RichTextFormatted,
+        };
+
+        let stopped: Update = serde_json::from_str(
+            r#"{
+                "update_id": 400,
+                "stopped_message_generation": {
+                    "chat": { "id": 42, "type": "private", "first_name": "Alice" },
+                    "message_thread_id": 9,
+                    "draft_id": 123
+                }
+            }"#,
+        )
+        .unwrap();
+        assert!(matches!(
+            &stopped.kind,
+            UpdateKind::StoppedMessageGeneration(ev)
+                if ev.chat.id == ChatId(42)
+                    && ev.message_thread_id.map(|t| t.0 .0) == Some(9)
+                    && ev.draft_id.0 == 123
+        ));
+        assert!(stopped.from().is_none());
+        assert_eq!(stopped.chat().map(|c| c.id), Some(ChatId(42)));
+        assert_eq!(stopped.mentioned_users().count(), 0);
+        let stopped_roundtrip: Update =
+            serde_json::from_value(serde_json::to_value(&stopped).unwrap()).unwrap();
+        assert_eq!(stopped, stopped_roundtrip);
+
+        let joined: Update = serde_json::from_str(
+            r#"{
+                "update_id": 401,
+                "message": {
+                    "message_id": 88,
+                    "chat": { "id": -100999, "title": "Rust Group", "type": "supergroup" },
+                    "date": 1787500000,
+                    "community_chat_joined": {
+                        "community": { "id": 700, "name": "Rustaceans" }
+                    }
+                }
+            }"#,
+        )
+        .unwrap();
+        let UpdateKind::Message(ref joined_msg) = joined.kind else { panic!("expected Message") };
+        assert!(matches!(joined_msg.kind, MessageKind::CommunityChatJoined(_)));
+        assert_eq!(joined_msg.community_chat_joined().map(|c| c.community.id.0), Some(700));
+
+        let rich_btn_update: Update = serde_json::from_str(
+            r#"{
+                "update_id": 402,
+                "message": {
+                    "message_id": 0,
+                    "chat": { "id": -100999, "title": "Rust Group", "type": "supergroup" },
+                    "date": 1787500001,
+                    "ephemeral_message_id": 7,
+                    "receiver_user": { "id": 5, "is_bot": false, "first_name": "Bob" },
+                    "rich_message": {
+                        "blocks": [{
+                            "type": "paragraph",
+                            "text": {
+                                "type": "button",
+                                "button": {
+                                    "text": "More",
+                                    "style": "link",
+                                    "callback_data": "more"
+                                }
+                            }
+                        }]
+                    },
+                    "reply_markup": {
+                        "inline_keyboard": [[{"text": "Locked", "disabled": {}}]],
+                        "force_reply": true
+                    }
+                }
+            }"#,
+        )
+        .unwrap();
+        let UpdateKind::Message(ref rm_msg) = rich_btn_update.kind else {
+            panic!("expected Message")
+        };
+        let typed = rm_msg.rich_message().unwrap().blocks_typed().unwrap();
+        let crate::types::RichBlock::Paragraph(p) = &typed[0] else { panic!("expected Paragraph") };
+        let RichText::Formatted(f) = &p.text else { panic!("expected Formatted") };
+        let RichTextFormatted::Button(rb) = f.as_ref() else { panic!("expected Button") };
+        assert_eq!(rb.button.style, Some(RichMessageButtonStyle::Link));
+        assert_eq!(rb.button.kind, RichMessageButtonKind::CallbackData("more".into()));
+        assert!(rm_msg.reply_markup().is_some_and(|m| m.force_reply));
     }
 }

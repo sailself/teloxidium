@@ -1479,18 +1479,16 @@ impl Requester for Bot {
         )
     }
 
-    type EditEphemeralMessageText = JsonRequest<payloads::EditEphemeralMessageText>;
+    type EditEphemeralMessageText = MultipartRequest<payloads::EditEphemeralMessageText>;
 
-    fn edit_ephemeral_message_text<C, T>(
+    fn edit_ephemeral_message_text<C>(
         &self,
         chat_id: C,
         receiver_user_id: UserId,
         ephemeral_message_id: EphemeralMessageId,
-        text: T,
     ) -> Self::EditEphemeralMessageText
     where
         C: Into<Recipient>,
-        T: Into<String>,
     {
         Self::EditEphemeralMessageText::new(
             self.clone(),
@@ -1498,7 +1496,6 @@ impl Requester for Bot {
                 chat_id,
                 receiver_user_id,
                 ephemeral_message_id,
-                text,
             ),
         )
     }
@@ -3646,7 +3643,8 @@ mod tests {
 
         let bot = Bot::new("test-token");
         let text_req = bot
-            .edit_ephemeral_message_text(ChatId(42), UserId(7), EphemeralMessageId(11), "*updated*")
+            .edit_ephemeral_message_text(ChatId(42), UserId(7), EphemeralMessageId(11))
+            .text("*updated*")
             .parse_mode(ParseMode::MarkdownV2);
         assert_eq!(
             serde_json::to_value(text_req.payload_ref()).unwrap(),
@@ -3913,5 +3911,218 @@ mod tests {
             serde_json::from_slice(parts4.get("media").unwrap()).unwrap();
         let m_attach = media4["media"].as_str().unwrap().strip_prefix("attach://").unwrap();
         assert_eq!(parts4.get(m_attach), Some(&eph_bytes));
+    }
+
+    #[tokio::test]
+    async fn bot_api_10_3_payloads_and_ephemeral_rich_edit_over_transport() {
+        use std::{
+            collections::HashMap,
+            io::{Read, Write},
+            net::TcpListener,
+            sync::mpsc,
+        };
+
+        use crate::{
+            payloads::{
+                EditEphemeralMessageCaptionSetters, EditEphemeralMessageTextSetters,
+                PromoteChatMemberSetters, SendMessageDraftSetters, SendPhotoSetters,
+                SendRichMessageDraftSetters, SendRichMessageSetters,
+            },
+            prelude::*,
+            requests::HasPayload,
+            types::{
+                DraftId, EphemeralMessageId, EphemeralMessageParameters, InputFile,
+                InputMediaDocument, InputRichBlock, InputRichBlockDocument,
+                InputRichBlockExpandableBlockQuotation, InputRichBlockParagraph, InputRichMessage,
+            },
+        };
+
+        let bot = Bot::new("test-token");
+        let eph_params = EphemeralMessageParameters::for_user(UserId(7));
+
+        let send_photo = bot
+            .send_photo(ChatId(-100), InputFile::file_id("ph-1".into()))
+            .ephemeral_message_parameters(eph_params.clone());
+        assert_eq!(
+            serde_json::to_value(send_photo.payload_ref()).unwrap()["ephemeral_message_parameters"],
+            json!({"receiver_user_id": 7})
+        );
+
+        let send_rich = bot
+            .send_rich_message(ChatId(-100), InputRichMessage::markdown("**Hi**"))
+            .ephemeral_message_parameters(eph_params);
+        assert_eq!(
+            serde_json::to_value(send_rich.payload_ref()).unwrap()["ephemeral_message_parameters"],
+            json!({"receiver_user_id": 7})
+        );
+
+        let eph_cap = bot
+            .edit_ephemeral_message_caption(ChatId(-100), UserId(7), EphemeralMessageId(9))
+            .caption("Above")
+            .show_caption_above_media(true);
+        assert_eq!(
+            serde_json::to_value(eph_cap.payload_ref()).unwrap()["show_caption_above_media"],
+            true
+        );
+
+        let draft = bot
+            .send_message_draft(ChatId(42), DraftId(1))
+            .text("Generating...")
+            .can_stop(true)
+            .keep_on_stop(true);
+        let draft_json = serde_json::to_value(draft.payload_ref()).unwrap();
+        assert_eq!(draft_json["can_stop"], true);
+        assert_eq!(draft_json["keep_on_stop"], true);
+
+        let rich_draft = bot
+            .send_rich_message_draft(ChatId(42), DraftId(2), InputRichMessage::markdown("..."))
+            .can_stop(true)
+            .keep_on_stop(false);
+        let rich_draft_json = serde_json::to_value(rich_draft.payload_ref()).unwrap();
+        assert_eq!(rich_draft_json["can_stop"], true);
+        assert_eq!(rich_draft_json["keep_on_stop"], false);
+
+        let promote =
+            bot.promote_chat_member(ChatId(-100), UserId(5)).can_send_welcome_messages(true);
+        assert_eq!(
+            serde_json::to_value(promote.payload_ref()).unwrap()["can_send_welcome_messages"],
+            true
+        );
+
+        // Verify EditEphemeralMessageText multipart upload with rich document &
+        // expandable quote.
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = listener.local_addr().unwrap();
+        let (tx, rx) = mpsc::channel::<(String, String, Vec<u8>)>();
+
+        std::thread::spawn(move || {
+            let (mut stream, _) = listener.accept().unwrap();
+            let mut buf = Vec::new();
+            let mut chunk = [0_u8; 4096];
+            let mut header_end = None;
+            let mut content_len = 0_usize;
+
+            loop {
+                let n = stream.read(&mut chunk).unwrap();
+                if n == 0 {
+                    break;
+                }
+                buf.extend_from_slice(&chunk[..n]);
+                if header_end.is_none() {
+                    if let Some(pos) = buf.windows(4).position(|w| w == b"\r\n\r\n") {
+                        let end = pos + 4;
+                        header_end = Some(end);
+                        let headers_str = String::from_utf8_lossy(&buf[..end]);
+                        content_len = headers_str
+                            .lines()
+                            .find_map(|line| {
+                                let (k, v) = line.split_once(':')?;
+                                k.eq_ignore_ascii_case("content-length")
+                                    .then(|| v.trim().parse::<usize>().ok())
+                                    .flatten()
+                            })
+                            .unwrap_or(0);
+                    }
+                }
+                if let Some(end) = header_end {
+                    if buf.len() >= end + content_len {
+                        break;
+                    }
+                }
+            }
+
+            let end = header_end.unwrap();
+            let headers = String::from_utf8_lossy(&buf[..end]).into_owned();
+            let request_line = headers.lines().next().unwrap_or_default().to_owned();
+            let body = buf[end..end + content_len].to_vec();
+            tx.send((request_line, headers, body)).unwrap();
+
+            let resp_body = r#"{"ok":true,"result":true}"#;
+            let response = format!(
+                "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: \
+                 {}\r\nConnection: close\r\n\r\n{}",
+                resp_body.len(),
+                resp_body
+            );
+            stream.write_all(response.as_bytes()).unwrap();
+        });
+
+        let api_url = reqwest::Url::parse(&format!("http://{addr}")).unwrap();
+        let transport_bot = Bot::new("test-token").set_api_url(api_url);
+        let doc_bytes = b"pdf-binary-payload".to_vec();
+        transport_bot
+            .edit_ephemeral_message_text(ChatId(-100), UserId(7), EphemeralMessageId(12))
+            .rich_message(InputRichMessage::blocks([
+                InputRichBlock::ExpandableBlockQuotation(InputRichBlockExpandableBlockQuotation {
+                    blocks: vec![InputRichBlock::Paragraph(InputRichBlockParagraph {
+                        text: "Inside quote".into(),
+                    })],
+                    credit: None,
+                }),
+                InputRichBlock::Document(InputRichBlockDocument {
+                    document: InputMediaDocument::new(
+                        InputFile::memory(doc_bytes.clone()).file_name("spec.pdf"),
+                    ),
+                    caption: None,
+                }),
+            ]))
+            .send()
+            .await
+            .unwrap();
+
+        let (req_line, headers, body) = rx.recv().unwrap();
+        assert!(
+            req_line.starts_with("POST /bottest-token/EditEphemeralMessageText "),
+            "{req_line}"
+        );
+        let boundary = headers
+            .lines()
+            .find_map(|line| {
+                let (k, v) = line.split_once(':')?;
+                k.eq_ignore_ascii_case("content-type").then(|| {
+                    v.split(';').find_map(|p| p.trim().strip_prefix("boundary=")).map(str::to_owned)
+                })?
+            })
+            .unwrap();
+        let delim = format!("--{boundary}").into_bytes();
+        let mut parts: HashMap<String, Vec<u8>> = HashMap::new();
+        let mut cursor = 0_usize;
+        while let Some(rel) =
+            body[cursor..].windows(delim.len()).position(|w| w == delim.as_slice())
+        {
+            let start = cursor + rel + delim.len();
+            if body.get(start..start + 2) == Some(b"--") {
+                break;
+            }
+            let part_start =
+                if body.get(start..start + 2) == Some(b"\r\n") { start + 2 } else { start };
+            let Some(next_rel) =
+                body[part_start..].windows(delim.len()).position(|w| w == delim.as_slice())
+            else {
+                break;
+            };
+            let part = &body[part_start..part_start + next_rel - 2];
+            let hdr_end = part.windows(4).position(|w| w == b"\r\n\r\n").unwrap();
+            let part_hdr = std::str::from_utf8(&part[..hdr_end]).unwrap();
+            let name = part_hdr
+                .split("name=\"")
+                .nth(1)
+                .and_then(|s| s.split('"').next())
+                .unwrap()
+                .to_owned();
+            parts.insert(name, part[hdr_end + 4..].to_vec());
+            cursor = part_start + next_rel;
+        }
+        let rm_val: serde_json::Value =
+            serde_json::from_slice(parts.get("rich_message").unwrap()).unwrap();
+        assert_eq!(rm_val["blocks"][0]["type"], "expandable_blockquote");
+        assert_eq!(rm_val["blocks"][1]["type"], "document");
+        assert_eq!(rm_val["blocks"][1]["document"]["type"], "document");
+        let attach_name = rm_val["blocks"][1]["document"]["media"]
+            .as_str()
+            .unwrap()
+            .strip_prefix("attach://")
+            .unwrap();
+        assert_eq!(parts.get(attach_name), Some(&doc_bytes));
     }
 }
