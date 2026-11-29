@@ -2,7 +2,7 @@
 
 Tracking plan for bringing **Teloxidium** (`crates/teloxide-core`, `crates/teloxide`, `crates/teloxide-macros`) from its initial **Bot API 9.2** starting baseline up to **Bot API 10.5**.
 
-- **Current Baseline:** Bot API **10.4** (November 9, 2026) declared in [`crates/teloxide-core/schema.ron`](../crates/teloxide-core/schema.ron) and [`crates/teloxide-core/custom_v2.json`](../crates/teloxide-core/custom_v2.json) (upgraded from the M0 Bot API **9.2** baseline), plus selective Bot API 10.x support from commit `870ba033`:
+- **Current Baseline:** Bot API **10.5** (November 22, 2026) declared in [`crates/teloxide-core/schema.ron`](../crates/teloxide-core/schema.ron) and [`crates/teloxide-core/custom_v2.json`](../crates/teloxide-core/custom_v2.json) (upgraded from the M0 Bot API **9.2** baseline), plus selective Bot API 10.x support from commit `870ba033`:
   - Receive-only `RichMessage` (`Vec<serde_json::Value>`), `RichMessage::project()`, `MediaKind::RichMessage`, `TextQuote::rich_texts`, and optional `ExternalReplyInfo::kind`.
   - Ephemeral text menus (`SendMessage::ephemeral_message_parameters`, `EphemeralMessageId`, `EphemeralMessageParameters`, `Message::receiver_user`, `edit_ephemeral_message_reply_markup`, `delete_ephemeral_message`).
 - **Target Baseline:** Bot API **10.5** (November 22, 2026) — 10 Bot API releases across 11 incremental milestones (**M0–M10**).
@@ -37,7 +37,7 @@ flowchart LR
 | `[x]` | **M7** | **10.2** (2026-07-14) | [#9](https://github.com/sailself/teloxidium/issues/9) | `[**BC**]` | `InputRichMessageMedia` & `InputRichBlock*`, `InputMediaVoiceNote`, Communities, `UpdateKind::Subscription`, ephemeral edit methods (`editEphemeralMessageText`/etc.), `ReplyParameters::ephemeral_message_id`, `BotCommand.is_ephemeral` |
 | `[x]` | **M8** | **10.3** (2026-08-24) | [#10](https://github.com/sailself/teloxidium/issues/10) | `[**BC**]` | `RichMessageButton`, rich button/document/quote blocks, `ephemeral_message_parameters` on 12 additional + `sendRichMessage` methods, streaming `can_stop`/`keep_on_stop`, `stopped_message_generation`, `CommunityChatJoined`, `DisabledButton`, `force_reply`, `can_send_welcome_messages`, `editEphemeralMessageText.rich_message` |
 | `[x]` | **M9** | **10.4** (2026-11-09) | [#11](https://github.com/sailself/teloxidium/issues/11) | `[**BC**]` | HTML Widgets (`sendWidget`, `sendSharedWidget`, `widget_query`/`shared_widget_query`, `answerWidgetQuery`, `edit*WidgetData`), TON wallet & NFTs, chat share themes, `StoryAreaPosition`→`AreaPosition`, `getUniqueGift`/`deleteBusinessAccountGift`, `PaidMessagesWaived` (Live Photos & `bank_card_number`/`ton_address` entities landed earlier) |
-| `[ ]` | **M10** | **10.5** (2026-11-22) | [#12](https://github.com/sailself/teloxidium/issues/12) | `[**BC**]` | `BotFullInfo` split from `User` (plus `User` 9 bot-field exemptions), `setMySettings`, `WriteAccessAllowed::inviter` (`BotAccessSettings` & `getUserPersonalChatMessages` landed in M5) |
+| `[x]` | **M10** | **10.5** (2026-11-22) | [#12](https://github.com/sailself/teloxidium/issues/12) | `[**BC**]` | `BotFullInfo` split from `User` (plus `User` 10 bot-field exemptions), `setMySettings`, `CallbackQueryMode`, `WriteAccessAllowed::inviter` (`BotAccessSettings` & `getUserPersonalChatMessages` landed in M5; `RichBlockExpandableBlockQuotation` landed with `blocks` in M8) |
 
 ---
 
@@ -97,9 +97,8 @@ Execute this checklist for every milestone **M1–M10**:
 2. **Incoming `RichMessage::blocks` Representation (M6–M8, M10):**
    - **Recommended:** Keep `RichMessage { blocks: Vec<serde_json::Value>, is_rtl: Option<bool> }` and `RichMessage::project()` intact for incoming deserialization (preserving unknown future block types), while adding strongly-typed `InputRichMessage` / `InputRichBlock` / `RichText` / `RichMessageButton` types for outgoing requests.
    - **Alternative:** Replace `RichMessage::blocks` with `Vec<RichBlock>` featuring an `Unknown(Value)` fallback (`[**BC**]` for existing fork callers).
-3. **`Me` vs `BotFullInfo` Naming (M10):**
-   - **Recommended:** Keep `Me` as the return type of `get_me`, extend it with all Bot API 10.5 `BotFullInfo` fields, export `pub type BotFullInfo = Me;`, and map `BotFullInfo` → `Me` in `rust_types_check_codegen.rs`.
-   - **Alternative:** Rename `Me` → `BotFullInfo` (`[**BC**]`).
+3. **`Me` vs `BotFullInfo` Naming (M10 — Resolved):**
+   - Keep `Me` as the return type of `get_me`, extend it with all Bot API 10.5 `BotFullInfo` fields, export `pub type BotFullInfo = Me;`, and map `BotFullInfo` → `Me` in `rust_types_check_codegen.rs`.
 4. **Optional `chat_id` on Ephemeral Callback Replies & `CallbackQueryMode` (M9 — Resolved; revisit if needed in M10):**
    - **Tension:** Keeping `chat_id` mandatory on `send_message(chat_id, text)` conflicts with Bot API 10.5 `CallbackQueryMode` when callback queries from the bot's own messages arrive with `inline_message_id` and no `message` (leaving `Update::chat()` / `GetChatId` `None`).
    - **M9 Resolution:** Kept `chat_id: Recipient` positional in the Rust constructors across all 14 ephemeral-capable send methods to preserve existing caller ergonomics, marked `chat_id` as `required: false` in `custom_v2.json` alongside `Exception::ParamOptional` in `ron_check.rs`, and documented on `EphemeralMessageParameters::for_callback` that callback-only / inline ephemeral callers may pass a placeholder `ChatId` (such as `ChatId(0)` or `query.from.id.into()`).
@@ -156,4 +155,4 @@ Execute this checklist for every milestone **M1–M10**:
 
 ### M10 — Bot API 10.5 ([#12](https://github.com/sailself/teloxidium/issues/12))
 - **Goal:** Complete Bot API 10.5 parity with `BotFullInfo`, `setMySettings`, bulk invite tracking, and updated expandable block quotations (building on `BotAccessSettings` and `getUserPersonalChatMessages` landed in M5).
-- **Key changes (`[**BC**]`):** `CallbackQueryMode`, `Me`/`BotFullInfo` new fields (`User` 9 bot-only fields removed + `rust_types_check_codegen.rs` cleanup), `WriteAccessAllowed::inviter`, `CallbackQuery` doc updates (including optional `chat_id` impact when `inline_message_id` arrives without `message`), method `setMySettings`, and final `10.5` badges/docs (`RichBlockExpandableBlockQuotation` already landed with `blocks` in M8).
+- **Key changes (`[**BC**]`):** `CallbackQueryMode`, `Me`/`BotFullInfo` new fields (`User` 10 bot-only fields removed + `rust_types_check_codegen.rs` cleanup), `WriteAccessAllowed::inviter`, `CallbackQuery` doc updates (including optional `chat_id` impact when `inline_message_id` arrives without `message`), method `setMySettings`, and final `10.5` badges/docs (`RichBlockExpandableBlockQuotation` already landed with `blocks` in M8).

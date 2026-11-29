@@ -3,6 +3,22 @@ Note that the list of required changes is not fully exhaustive and it may lack s
 
 ## unreleased
 
+## 0.27 -> 0.28
+
+### teloxide-core & teloxide
+
+- **`Me` / `BotFullInfo` new fields:**
+  - `Me` (also aliased as `pub type BotFullInfo = Me;`) gained `active_usernames: Option<Vec<String>>`, `inline_query_placeholder: Option<String>`, `needs_inline_query_location: bool` (`#[serde(default)]`), and `has_topic_sidebar: bool` (`#[serde(default)]`). Update exhaustive `Me` struct literals.
+  - `filter_command` and `filter_mention_command` now match all usernames via `Me::all_usernames()`, while `CommandDescriptions::username_from_me` falls back to the first active username (`me.all_usernames().next()`) when the primary username is absent.
+- **`WriteAccessAllowed::inviter`:**
+  - Added `inviter: Option<User>` to `WriteAccessAllowed`. Update any exhaustive struct literals.
+- **`CallbackQueryMode` & `CallbackQuery` without `message`:**
+  - Bots enabling `CallbackQueryMode::Auto` or `CallbackQueryMode::Inline` via `bot.set_my_settings().callback_query_mode(...)` receive `CallbackQuery` updates carrying `inline_message_id` with `message: None` even for buttons on regular messages sent by the bot. In such updates, `Update::chat()` and dialogue `GetChatId` return `None`.
+- **`CacheMe::set_my_settings`:**
+  - `CacheMe<B>` now stores its cached `Me` behind `Arc<RwLock<Option<Me>>>` and invalidates the cached `Me` automatically on successful `set_my_settings` responses (`CacheMe::SetMySettings = ClearMeRequest<B::SetMySettings>`).
+- **Custom `Requester` implementations:**
+  - Must implement `SetMySettings` associated type and `set_my_settings` method.
+
 ## 0.26 -> 0.27
 
 ### teloxide-core & teloxide

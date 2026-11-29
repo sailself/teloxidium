@@ -21,18 +21,43 @@ use crate::types::{MaybeInaccessibleMessage, Message, User};
 #[from(&'static str, String)]
 pub struct CallbackQueryId(pub String);
 
-/// This object represents an incoming callback query from a callback button in
-/// an [inline keyboard].
+/// Mode in which the bot receives [`CallbackQuery`] updates from buttons in
+/// messages sent by the bot.
 ///
-/// If the button that originated the query was attached to a message sent by
-/// the bot, the field message will be present. If the button was attached to a
-/// message sent via the bot (in [inline mode]), the field `inline_message_id`
-/// will be present. Exactly one of the fields data or `game_short_name` will be
-/// present.
+/// Used in
+/// [`SetMySettings::callback_query_mode`](crate::payloads::SetMySettings::callback_query_mode).
+#[derive(Copy, Clone, Debug, Default, Eq, Hash, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(schemars::JsonSchema))]
+#[serde(rename_all = "snake_case")]
+pub enum CallbackQueryMode {
+    /// The `message` field is always used and contains an
+    /// [`InaccessibleMessage`](crate::types::InaccessibleMessage) if the
+    /// message is inaccessible to the bot.
+    #[default]
+    Default,
+    /// The `inline_message_id` field is used instead of `message` if the
+    /// message is inaccessible to the bot; `message` can still contain an
+    /// inaccessible message if the message has just been deleted.
+    Auto,
+    /// The `inline_message_id` field is always used instead of `message`.
+    Inline,
+}
+
+/// This object represents an incoming callback query from a callback button in
+/// an [inline keyboard] or in a [rich message].
+///
+/// If the button that originated the query belongs to a message sent by the
+/// bot, the field `message` will be present, unless `inline_message_id` is used
+/// instead as specified by
+/// [`SetMySettings::callback_query_mode`](crate::payloads::SetMySettings::callback_query_mode).
+/// If the button was attached to a message sent via the bot (in [inline mode]),
+/// the field `inline_message_id` will be present. Exactly one of the fields
+/// `data` or `game_short_name` will be present.
 ///
 /// [The official docs](https://core.telegram.org/bots/api#callbackquery).
 ///
 /// [inline keyboard]: https://core.telegram.org/bots#inline-keyboards-and-on-the-fly-updating
+/// [rich message]: https://core.telegram.org/bots/api#richmessage
 /// [inline mode]: https://core.telegram.org/bots/api#inline-mode
 #[serde_with::skip_serializing_none]
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -51,8 +76,10 @@ pub struct CallbackQuery {
     /// [`MaybeInaccessibleMessage::Inaccessible`].
     pub message: Option<MaybeInaccessibleMessage>,
 
-    /// An identifier of the message sent via the bot in inline mode, that
-    /// originated the query.
+    /// Identifier of the message sent via the bot in inline mode, that
+    /// originated the query. Can also be present for messages sent by the
+    /// bot, depending on
+    /// [`SetMySettings::callback_query_mode`](crate::payloads::SetMySettings::callback_query_mode).
     pub inline_message_id: Option<String>,
 
     /// A global identifier, uniquely corresponding to the chat to which the
@@ -133,5 +160,17 @@ mod tests {
         };
         let actual = serde_json::from_str::<CallbackQuery>(json).unwrap();
         assert_eq!(actual, expected);
+    }
+
+    #[test]
+    fn callback_query_mode_serde() {
+        for (variant, wire) in [
+            (CallbackQueryMode::Default, "\"default\""),
+            (CallbackQueryMode::Auto, "\"auto\""),
+            (CallbackQueryMode::Inline, "\"inline\""),
+        ] {
+            assert_eq!(serde_json::to_string(&variant).unwrap(), wire);
+            assert_eq!(serde_json::from_str::<CallbackQueryMode>(wire).unwrap(), variant);
+        }
     }
 }

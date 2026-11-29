@@ -113,8 +113,12 @@ where
     Output: Send + Sync + 'static,
 {
     dptree::filter_map(move |message: Message, me: Me| {
-        let bot_name = me.user.username.as_deref().unwrap_or("");
-        message.text().or_else(|| message.caption()).and_then(|text| C::parse(text, bot_name).ok())
+        let text_or_caption = message.text().or_else(|| message.caption())?;
+        // Only fall back to an empty bot name when the command token has no `@mention`.
+        // Note: `"\0"` cannot appear in any Telegram `@username` (nor match `/cmd@`).
+        me.all_usernames()
+            .find_map(|bot_name| C::parse(text_or_caption, bot_name).ok())
+            .or_else(|| C::parse(text_or_caption, "\0").ok())
     })
 }
 
@@ -137,19 +141,12 @@ where
     Output: Send + Sync + 'static,
 {
     dptree::filter_map(move |message: Message, me: Me| {
-        let bot_name = me.user.username.as_deref()?;
-
-        let text_or_caption = message.text().or_else(|| message.caption());
-        let command = text_or_caption.and_then(|text| C::parse(text, bot_name).ok());
-        // If the parsing succeeds with a bot_name,
-        // but fails without - there is a mention
-        let is_username_required =
-            text_or_caption.and_then(|text| C::parse(text, "").ok()).is_none();
-
-        if !is_username_required {
+        let text_or_caption = message.text().or_else(|| message.caption())?;
+        // Reject unmentioned commands (`/cmd`), then check any known bot username.
+        if C::parse(text_or_caption, "\0").is_ok() {
             return None;
         }
-        command
+        me.all_usernames().find_map(|bot_name| C::parse(text_or_caption, bot_name).ok())
     })
 }
 
@@ -258,13 +255,17 @@ mod tests {
                 is_premium: false,
                 added_to_attachment_menu: false,
             },
+            active_usernames: None,
             can_join_groups: false,
             can_read_all_group_messages: false,
             supports_inline_queries: false,
+            inline_query_placeholder: None,
+            needs_inline_query_location: false,
             can_connect_to_business: false,
             has_main_web_app: false,
             has_topics_enabled: false,
             allows_users_to_create_topics: false,
+            has_topic_sidebar: false,
             can_manage_bots: false,
             supports_guest_queries: false,
             supports_join_request_queries: false,
@@ -326,5 +327,34 @@ mod tests {
         let mentioned = make_update("/test@OtherBot".to_owned());
         assert!(cmd_handler.dispatch(deps![mentioned.clone(), me.clone()]).await.is_continue());
         assert!(mention_handler.dispatch(deps![mentioned, me]).await.is_continue());
+    }
+
+    #[tokio::test]
+    async fn test_command_filters_with_active_usernames() {
+        let cmd_handler = dptree::entry()
+            .branch(Update::filter_message().filter_command::<Cmd>().endpoint(|| async {}));
+        let mention_handler = dptree::entry()
+            .branch(Update::filter_message().filter_mention_command::<Cmd>().endpoint(|| async {}));
+
+        let mut me = make_me();
+        me.active_usernames = Some(vec!["ActiveFragBot".to_owned()]);
+
+        let alt_mention = make_update("/test@ActiveFragBot".to_owned());
+        assert!(cmd_handler.dispatch(deps![alt_mention.clone(), me.clone()]).await.is_break());
+        assert!(mention_handler.dispatch(deps![alt_mention.clone(), me.clone()]).await.is_break());
+
+        me.user.username = None;
+        assert!(cmd_handler.dispatch(deps![alt_mention.clone(), me.clone()]).await.is_break());
+        assert!(mention_handler.dispatch(deps![alt_mention, me.clone()]).await.is_break());
+
+        let bare = make_update("/test".to_owned());
+        assert!(cmd_handler.dispatch(deps![bare.clone(), me.clone()]).await.is_break());
+        assert!(mention_handler.dispatch(deps![bare, me.clone()]).await.is_continue());
+
+        for malformed in ["/test@", "/test@@OtherBot"] {
+            let update = make_update(malformed.to_owned());
+            assert!(cmd_handler.dispatch(deps![update.clone(), me.clone()]).await.is_continue());
+            assert!(mention_handler.dispatch(deps![update, me.clone()]).await.is_continue());
+        }
     }
 }

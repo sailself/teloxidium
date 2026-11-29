@@ -295,6 +295,7 @@ where
         get_my_short_description,
         set_chat_menu_button,
         get_chat_menu_button,
+        set_my_settings,
         set_my_default_administrator_rights,
         get_my_default_administrator_rights,
         delete_my_commands,
@@ -964,6 +965,8 @@ trait ErasableRequester<'a> {
     fn set_my_short_description(&self) -> ErasedRequest<'a, SetMyShortDescription, Self::Err>;
 
     fn get_my_short_description(&self) -> ErasedRequest<'a, GetMyShortDescription, Self::Err>;
+
+    fn set_my_settings(&self) -> ErasedRequest<'a, SetMySettings, Self::Err>;
 
     fn set_chat_menu_button(&self) -> ErasedRequest<'a, SetChatMenuButton, Self::Err>;
 
@@ -2294,6 +2297,10 @@ where
 
     fn set_my_short_description(&self) -> ErasedRequest<'a, SetMyShortDescription, Self::Err> {
         Requester::set_my_short_description(self).erase()
+    }
+
+    fn set_my_settings(&self) -> ErasedRequest<'a, SetMySettings, Self::Err> {
+        Requester::set_my_settings(self).erase()
     }
 
     fn get_my_short_description(&self) -> ErasedRequest<'a, GetMyShortDescription, Self::Err> {

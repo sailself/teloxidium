@@ -1,11 +1,11 @@
 //! Core part of the [`teloxide`] library.
 //!
 //! This library provides tools for making requests to the [Telegram Bot API]
-//! (Currently, version `10.4` is supported) with ease. The library is fully
+//! (Currently, version `10.5` is supported) with ease. The library is fully
 //! asynchronous and built using [`tokio`].
 //!
 //!```toml
-//! teloxide-core = { git = "https://github.com/sailself/teloxidium", tag = "v0.27.0" }
+//! teloxide-core = { git = "https://github.com/sailself/teloxidium", tag = "v0.28.0" }
 //! ```
 //! _Compiler support: requires rustc 1.85+_.
 //!

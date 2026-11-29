@@ -306,6 +306,7 @@ where
         get_my_short_description,
         set_chat_menu_button,
         get_chat_menu_button,
+        set_my_settings,
         set_my_default_administrator_rights,
         get_my_default_administrator_rights,
         delete_my_commands,

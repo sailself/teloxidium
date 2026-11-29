@@ -40,46 +40,6 @@ fn test_rust_objects() {
             object: "InaccessibleMessage".to_owned(),
             field_name: "date".to_owned(),
         },
-        Exception::IgnoreObjectField {
-            object: "User".to_owned(),
-            field_name: "supports_join_request_queries".to_owned(),
-        },
-        Exception::IgnoreObjectField {
-            object: "User".to_owned(),
-            field_name: "supports_guest_queries".to_owned(),
-        },
-        Exception::IgnoreObjectField {
-            object: "User".to_owned(),
-            field_name: "can_manage_bots".to_owned(),
-        },
-        Exception::IgnoreObjectField {
-            object: "User".to_owned(),
-            field_name: "allows_users_to_create_topics".to_owned(),
-        },
-        Exception::IgnoreObjectField {
-            object: "User".to_owned(),
-            field_name: "has_topics_enabled".to_owned(),
-        },
-        Exception::IgnoreObjectField {
-            object: "User".to_owned(),
-            field_name: "supports_inline_queries".to_owned(),
-        },
-        Exception::IgnoreObjectField {
-            object: "User".to_owned(),
-            field_name: "has_main_web_app".to_owned(),
-        },
-        Exception::IgnoreObjectField {
-            object: "User".to_owned(),
-            field_name: "can_connect_to_business".to_owned(),
-        },
-        Exception::IgnoreObjectField {
-            object: "User".to_owned(),
-            field_name: "can_read_all_group_messages".to_owned(),
-        },
-        Exception::IgnoreObjectField {
-            object: "User".to_owned(),
-            field_name: "can_join_groups".to_owned(),
-        },
         Exception::IgnoreFieldRequiredObjectName {
             object: "File".to_owned(),
             field_name: "file_path".to_owned(),
@@ -132,6 +92,13 @@ fn test_rust_objects() {
         api_schema.clone(),
         schema_for!(User),
         "User".to_owned(),
+        &mut errors,
+        &exceptions,
+    );
+    check_object(
+        api_schema.clone(),
+        schema_for!(Me),
+        "BotFullInfo".to_owned(),
         &mut errors,
         &exceptions,
     );

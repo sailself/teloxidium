@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## unreleased
 
+## 0.24.0 - 2026-11-29
+
+### Added
+
+- Support for Telegram Bot API 10.5: [**BC**]
+  - Export `pub type BotFullInfo = Me;`, derive `JsonSchema` on `Me`, add `active_usernames`, `inline_query_placeholder`, `needs_inline_query_location`, and `has_topic_sidebar` to `Me`, and add `Me::all_usernames()` and `Me::bot_invite_url()`
+  - Add `CallbackQueryMode` (`Default`, `Auto`, `Inline`) and `set_my_settings` (wired across `Bot`, `Requester`, `CacheMe` with automatic cache invalidation on success, `Trace`, `ErasedRequester`, `DefaultParseMode`, and `Throttle`)
+  - Add `WriteAccessAllowed::inviter` and chain it into `Message::mentioned_users()`
+  - Update `CallbackQuery` docs for `SetMySettings::callback_query_mode`
+
+### Changed
+
+- Align `custom_v2.json` and `schema.ron` with Bot API 10.5 (`getMe` returning `BotFullInfo`, removing the 10 bot-only fields from `User` and cleaning up the `User` field exceptions in `rust_types_check_codegen.rs`)
+
 ## 0.23.0 - 2026-11-28
 
 ### Added

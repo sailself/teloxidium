@@ -1,13 +1,13 @@
 {
   "version": {
     "major": 10,
-    "minor": 4,
+    "minor": 5,
     "patch": 0
   },
   "recent_changes": {
     "year": 2026,
     "month": 11,
-    "day": 9
+    "day": 22
   },
   "methods": [
     {
@@ -181,12 +181,12 @@
     },
     {
       "name": "getMe",
-      "description": "A simple method for testing your bot's authentication token. Requires no parameters. Returns basic information about the bot in form of a [User](https://core.telegram.org/bots/api#user) object.",
+      "description": "A simple method for testing your bot's authentication token. Requires no parameters. Returns information about the bot in the form of a [BotFullInfo](https://core.telegram.org/bots/api#botfullinfo) object.",
       "arguments": [],
       "maybe_multipart": false,
       "return_type": {
         "type": "reference",
-        "reference": "User"
+        "reference": "BotFullInfo"
       },
       "documentation_link": "https://core.telegram.org/bots/api#getme"
     },
@@ -7161,6 +7161,151 @@
       "documentation_link": "https://core.telegram.org/bots/api#getmydefaultadministratorrights"
     },
     {
+      "name": "setMySettings",
+      "description": "Use this method to change the settings of the bot. Settings that aren't specified remain unchanged. Returns *True* on success.",
+      "arguments": [
+        {
+          "name": "supports_inline_queries",
+          "description": "Pass *True* to enable inline mode for the bot or *False* to disable it",
+          "required": false,
+          "type_info": {
+            "type": "bool"
+          }
+        },
+        {
+          "name": "inline_query_placeholder",
+          "description": "New placeholder for inline queries, which is shown in the input field after the bot's username. Pass an empty string to use the default placeholder.",
+          "required": false,
+          "type_info": {
+            "type": "string",
+            "enumeration": []
+          }
+        },
+        {
+          "name": "needs_inline_query_location",
+          "description": "Pass *True* to request the location of the user with every inline query to the bot or *False* to stop requesting it",
+          "required": false,
+          "type_info": {
+            "type": "bool"
+          }
+        },
+        {
+          "name": "inline_feedback_share_denominator",
+          "description": "Denominator of the share of chosen inline results received by the bot; the bot receives 1 out of inline_feedback_share_denominator chosen results. Must be one of 1, 10, 100, or 1000. Pass 0 to stop receiving chosen inline results.",
+          "required": false,
+          "type_info": {
+            "type": "integer",
+            "enumeration": [
+              0,
+              1,
+              10,
+              100,
+              1000
+            ]
+          }
+        },
+        {
+          "name": "can_join_groups",
+          "description": "Pass *True* to allow adding the bot to groups or *False* to disallow it",
+          "required": false,
+          "type_info": {
+            "type": "bool"
+          }
+        },
+        {
+          "name": "can_read_all_group_messages",
+          "description": "Pass *True* to disable privacy mode for the bot or *False* to enable it",
+          "required": false,
+          "type_info": {
+            "type": "bool"
+          }
+        },
+        {
+          "name": "can_connect_to_business",
+          "description": "Pass *True* to allow connecting the bot to user accounts to manage them or *False* to disallow it",
+          "required": false,
+          "type_info": {
+            "type": "bool"
+          }
+        },
+        {
+          "name": "can_manage_bots",
+          "description": "Pass *True* to allow creating other bots that will be controlled by the bot or *False* to disallow it",
+          "required": false,
+          "type_info": {
+            "type": "bool"
+          }
+        },
+        {
+          "name": "supports_guest_queries",
+          "description": "Pass *True* to allow guest queries to the bot from chats it isn't a member of or *False* to disallow them",
+          "required": false,
+          "type_info": {
+            "type": "bool"
+          }
+        },
+        {
+          "name": "supports_join_request_queries",
+          "description": "Pass *True* to allow assigning the bot to process join request queries or *False* to disallow it",
+          "required": false,
+          "type_info": {
+            "type": "bool"
+          }
+        },
+        {
+          "name": "has_topics_enabled",
+          "description": "Pass *True* to enable forum topic mode in private chats with the bot or *False* to disable it",
+          "required": false,
+          "type_info": {
+            "type": "bool"
+          }
+        },
+        {
+          "name": "allows_users_to_create_topics",
+          "description": "Pass *True* to allow users to create and delete topics in private chats with the bot or *False* to disallow it",
+          "required": false,
+          "type_info": {
+            "type": "bool"
+          }
+        },
+        {
+          "name": "has_topic_sidebar",
+          "description": "Pass *True* to show topics in private chats with the bot in a sidebar or *False* to stop showing them in a sidebar",
+          "required": false,
+          "type_info": {
+            "type": "bool"
+          }
+        },
+        {
+          "name": "can_communicate_with_bots",
+          "description": "Pass *True* to allow the bot to communicate with other bots in groups, private chats, and through business accounts or *False* to disallow it",
+          "required": false,
+          "type_info": {
+            "type": "bool"
+          }
+        },
+        {
+          "name": "callback_query_mode",
+          "description": "Mode in which the bot receives callback queries from buttons in messages sent by the bot. Must be one of “default” (the field *message* is always used and contains an InaccessibleMessage if the message is inaccessible to the bot), “auto” (the field *inline_message_id* is used instead of the field *message* if the message is inaccessible to the bot; the field *message* can still contain an inaccessible message if the message has just been deleted), or “inline” (the field *inline_message_id* is always used instead of the field *message*).",
+          "required": false,
+          "type_info": {
+            "type": "string",
+            "enumeration": [
+              "default",
+              "auto",
+              "inline"
+            ]
+          }
+        }
+      ],
+      "maybe_multipart": false,
+      "return_type": {
+        "type": "bool",
+        "default": true
+      },
+      "documentation_link": "https://core.telegram.org/bots/api#setmysettings"
+    },
+    {
       "name": "getAvailableGifts",
       "description": "Returns the list of gifts that can be sent by the bot to users and channel chats. Requires no parameters. Returns a [Gifts](https://core.telegram.org/bots/api#gifts) object.",
       "arguments": [],
@@ -13234,89 +13379,170 @@
             "type": "bool",
             "default": true
           }
+        }
+      ],
+      "documentation_link": "https://core.telegram.org/bots/api#user"
+    },
+    {
+      "name": "BotFullInfo",
+      "description": "This object contains full information about the bot itself.",
+      "type": "properties",
+      "properties": [
+        {
+          "name": "id",
+          "description": "Unique identifier for this bot. This number may have more than 32 significant bits and some programming languages may have difficulty/silent defects in interpreting it. But it has at most 52 significant bits, so a 64-bit integer or double-precision float type is safe for storing this identifier.",
+          "required": true,
+          "type_info": {
+            "type": "integer",
+            "enumeration": []
+          }
+        },
+        {
+          "name": "is_bot",
+          "description": "Always *True*",
+          "required": true,
+          "type_info": {
+            "type": "bool",
+            "default": true
+          }
+        },
+        {
+          "name": "first_name",
+          "description": "Bot's first name",
+          "required": true,
+          "type_info": {
+            "type": "string",
+            "enumeration": []
+          }
+        },
+        {
+          "name": "username",
+          "description": "*Optional*. Bot's username",
+          "required": false,
+          "type_info": {
+            "type": "string",
+            "enumeration": []
+          }
+        },
+        {
+          "name": "active_usernames",
+          "description": "*Optional*. If non-empty, the list of all active usernames of the bot",
+          "required": false,
+          "type_info": {
+            "type": "array",
+            "array": {
+              "type": "string",
+              "enumeration": []
+            }
+          }
         },
         {
           "name": "can_join_groups",
-          "description": "*Optional*. *True*, if the bot can be invited to groups. Returned only in [getMe](https://core.telegram.org/bots/api#getme).",
-          "required": false,
+          "description": "*True*, if the bot can be added to groups",
+          "required": true,
           "type_info": {
             "type": "bool"
           }
         },
         {
           "name": "can_read_all_group_messages",
-          "description": "*Optional*. *True*, if [privacy mode](https://core.telegram.org/web/20250817052931/https://core.telegram.org/bots/features#privacy-mode) is disabled for the bot. Returned only in [getMe](https://core.telegram.org/bots/api#getme).",
-          "required": false,
-          "type_info": {
-            "type": "bool"
-          }
-        },
-        {
-          "name": "supports_inline_queries",
-          "description": "*Optional*. *True*, if the bot supports inline queries. Returned only in [getMe](https://core.telegram.org/bots/api#getme).",
-          "required": false,
-          "type_info": {
-            "type": "bool"
-          }
-        },
-        {
-          "name": "can_connect_to_business",
-          "description": "*Optional*. *True*, if the bot can be connected to a Telegram Business account to receive its messages. Returned only in [getMe](https://core.telegram.org/bots/api#getme).",
-          "required": false,
-          "type_info": {
-            "type": "bool"
-          }
-        },
-        {
-          "name": "has_main_web_app",
-          "description": "*Optional*. *True*, if the bot has a main Web App. Returned only in [getMe](https://core.telegram.org/bots/api#getme).",
-          "required": false,
-          "type_info": {
-            "type": "bool"
-          }
-        },
-        {
-          "name": "has_topics_enabled",
-          "description": "*Optional*. *True*, if forum topic mode is enabled for the bot in private chats. Returned only in [getMe](https://core.telegram.org/bots/api#getme).",
-          "required": false,
-          "type_info": {
-            "type": "bool"
-          }
-        },
-        {
-          "name": "allows_users_to_create_topics",
-          "description": "*Optional*. *True*, if the bot allows users to create and delete topics in private chats. Returned only in [getMe](https://core.telegram.org/bots/api#getme).",
-          "required": false,
-          "type_info": {
-            "type": "bool"
-          }
-        },
-        {
-          "name": "can_manage_bots",
-          "description": "Optional. True, if the bot can be used to manage other bots",
-          "required": false,
+          "description": "*True*, if privacy mode is disabled for the bot",
+          "required": true,
           "type_info": {
             "type": "bool"
           }
         },
         {
           "name": "supports_guest_queries",
-          "description": "*Optional*. True, if the bot supports guest mode queries. Returned only in [getMe](https://core.telegram.org/bots/api#getme).",
+          "description": "*True*, if the bot supports guest queries from chats it is not a member of",
+          "required": true,
+          "type_info": {
+            "type": "bool"
+          }
+        },
+        {
+          "name": "supports_inline_queries",
+          "description": "*True*, if the bot supports inline queries",
+          "required": true,
+          "type_info": {
+            "type": "bool"
+          }
+        },
+        {
+          "name": "inline_query_placeholder",
+          "description": "*Optional*. Placeholder for inline queries, which is shown in the input field after the bot's username; omitted if the default placeholder is used",
           "required": false,
+          "type_info": {
+            "type": "string",
+            "enumeration": []
+          }
+        },
+        {
+          "name": "needs_inline_query_location",
+          "description": "*True*, if the bot requests the location of the user with every inline query",
+          "required": true,
+          "type_info": {
+            "type": "bool"
+          }
+        },
+        {
+          "name": "can_connect_to_business",
+          "description": "*True*, if the bot can be connected to a user account to manage it",
+          "required": true,
+          "type_info": {
+            "type": "bool"
+          }
+        },
+        {
+          "name": "has_main_web_app",
+          "description": "*True*, if the bot has a main Web App",
+          "required": true,
+          "type_info": {
+            "type": "bool"
+          }
+        },
+        {
+          "name": "has_topics_enabled",
+          "description": "*True*, if the bot has forum topic mode enabled in private chats",
+          "required": true,
+          "type_info": {
+            "type": "bool"
+          }
+        },
+        {
+          "name": "allows_users_to_create_topics",
+          "description": "*True*, if the bot allows users to create and delete topics in private chats",
+          "required": true,
+          "type_info": {
+            "type": "bool"
+          }
+        },
+        {
+          "name": "has_topic_sidebar",
+          "description": "*True*, if topics in private chats with the bot are shown in a sidebar",
+          "required": true,
+          "type_info": {
+            "type": "bool"
+          }
+        },
+        {
+          "name": "can_manage_bots",
+          "description": "*True*, if other bots can be created to be controlled by the bot",
+          "required": true,
           "type_info": {
             "type": "bool"
           }
         },
         {
           "name": "supports_join_request_queries",
-          "description": "*Optional*. *True*, if the bot can act as a guard bot for chat join request queries",
-          "required": false,
+          "description": "*True*, if the bot supports join request queries and can be assigned to process them",
+          "required": true,
           "type_info": {
             "type": "bool"
           }
         }
       ],
-      "documentation_link": "https://core.telegram.org/bots/api#user"
+      "documentation_link": "https://core.telegram.org/bots/api#botfullinfo"
     },
     {
       "name": "BotAccessSettings",
@@ -18529,7 +18755,7 @@
     },
     {
       "name": "WriteAccessAllowed",
-      "description": "This object represents a service message about a user allowing a bot to write messages after adding it to the attachment menu, launching a Web App from a link, or accepting an explicit request from a Web App sent by the method [requestWriteAccess](https://core.telegram.org/web/20250817052931/https://core.telegram.org/bots/webapps#initializing-mini-apps).",
+      "description": "This object represents a service message about a user allowing a bot to write messages after adding it to the attachment menu, launching a Web App from a link, accepting an explicit request from a Web App sent by the method [requestWriteAccess](https://core.telegram.org/web/20250817052931/https://core.telegram.org/bots/webapps#initializing-mini-apps), or about a user being invited to the private chat with the bot by the owner of the bot.",
       "type": "properties",
       "properties": [
         {
@@ -18555,6 +18781,15 @@
           "required": false,
           "type_info": {
             "type": "bool"
+          }
+        },
+        {
+          "name": "inviter",
+          "description": "*Optional*. The owner of the bot, if the access was granted when the owner invited the user to the private chat with the bot. Bot owners can invite up to 10 users at once by pressing the link https://t.me/botinvite/<bot_username>.",
+          "required": false,
+          "type_info": {
+            "type": "reference",
+            "reference": "User"
           }
         }
       ],
@@ -20031,7 +20266,7 @@
     },
     {
       "name": "CallbackQuery",
-      "description": "This object represents an incoming callback query from a callback button in an [inline keyboard](https://core.telegram.org/web/20250817052931/https://core.telegram.org/bots/features#inline-keyboards). If the button that originated the query was attached to a message sent by the bot, the field *message* will be present. If the button was attached to a message sent via the bot (in [inline mode](https://core.telegram.org/bots/api#inline-mode)), the field *inline\\_message\\_id* will be present. Exactly one of the fields *data* or *game\\_short\\_name* will be present.",
+      "description": "This object represents an incoming callback query from a callback button in an [inline keyboard](https://core.telegram.org/web/20250817052931/https://core.telegram.org/bots/features#inline-keyboards) or in a rich message. If the button that originated the query belongs to a message sent by the bot, the field *message* will be present, unless the field *inline_message_id* is used instead as specified by the parameter *callback_query_mode* of the method [setMySettings](https://core.telegram.org/bots/api#setmysettings). If the button belongs to a message sent via the bot (in [inline mode](https://core.telegram.org/bots/api#inline-mode)), the field *inline\\_message\\_id* will be present. Exactly one of the fields *data* or *game\\_short\\_name* will be present.",
       "type": "properties",
       "properties": [
         {
@@ -20063,7 +20298,7 @@
         },
         {
           "name": "inline_message_id",
-          "description": "*Optional*. Identifier of the message sent via the bot in inline mode, that originated the query.",
+          "description": "*Optional*. Identifier of the message sent via the bot in inline mode, that originated the query. Can also be present for messages sent by the bot, depending on the parameter *callback_query_mode* of the method [setMySettings](https://core.telegram.org/bots/api#setmysettings).",
           "required": false,
           "type_info": {
             "type": "string",

@@ -110,7 +110,8 @@ pub enum ButtonRequest {
 
     /// If specified, pressing the button will ask the user to create and share
     /// a bot that will be managed by the current bot. Available for bots that
-    /// enabled management of other bots in the `@BotFather` Mini App.
+    /// enabled management of other bots in the `@BotFather` Mini App or using
+    /// [`SetMySettings::can_manage_bots`](crate::payloads::SetMySettings::can_manage_bots).
     /// Available in private chats only.
     #[cfg_attr(test, schemars(rename = "request_managed_bot"))]
     RequestManagedBot(KeyboardButtonRequestManagedBot),
