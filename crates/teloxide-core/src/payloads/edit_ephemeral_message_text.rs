@@ -3,13 +3,13 @@
 use serde::Serialize;
 
 use crate::types::{
-    EphemeralMessageId, InlineKeyboardMarkup, LinkPreviewOptions, MessageEntity, ParseMode,
-    Recipient, True, UserId,
+    EphemeralMessageId, InlineKeyboardMarkup, InputRichMessage, LinkPreviewOptions, MessageEntity,
+    ParseMode, Recipient, True, UserId,
 };
 
 impl_payload! {
-    /// Use this method to edit an ephemeral text message. Note that it is not guaranteed that the user will receive the message edit event, especially if they are offline. Returns _True_ on success.
-    #[derive(Debug, PartialEq, Eq, Hash, Clone, Serialize)]
+    /// Use this method to edit an ephemeral text or rich message. Note that it is not guaranteed that the user will receive the message edit event, especially if they are offline. Returns _True_ on success.
+    #[derive(Debug, PartialEq, Clone, Serialize)]
     pub EditEphemeralMessageText (EditEphemeralMessageTextSetters) => True {
         required {
             /// Unique identifier for the target chat or username of the target supergroup in the format `@username`
@@ -18,16 +18,18 @@ impl_payload! {
             pub receiver_user_id: UserId,
             /// Identifier of the ephemeral message to edit
             pub ephemeral_message_id: EphemeralMessageId,
-            /// New text of the message, 1-4096 characters after entity parsing
-            pub text: String [into],
         }
         optional {
+            /// New text of the message, 1-4096 characters after entity parsing; required if rich\_message isn't specified
+            pub text: String [into],
             /// Mode for parsing entities in the message text. See [formatting options] for more details.
             ///
             /// [formatting options]: https://core.telegram.org/bots/api#formatting-options
             pub parse_mode: ParseMode,
             /// List of special entities that appear in message text, which can be specified instead of _parse\_mode_
             pub entities: Vec<MessageEntity> [collect],
+            /// New rich content of the message; required if text isn't specified
+            pub rich_message: InputRichMessage,
             /// Link preview generation options for the message
             pub link_preview_options: LinkPreviewOptions,
             /// A JSON-serialized object for an [inline keyboard].

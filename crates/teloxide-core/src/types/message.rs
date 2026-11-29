@@ -8,19 +8,20 @@ use url::Url;
 use crate::types::{
     Animation, Audio, BareChatId, BusinessConnectionId, Chat, ChatBackground, ChatBoostAdded,
     ChatId, ChatOwnerChanged, ChatOwnerLeft, ChatShared, Checklist, ChecklistTaskId,
-    ChecklistTasksAdded, ChecklistTasksDone, CommunityChatAdded, CommunityChatRemoved, Contact,
-    Dice, DirectMessagePriceChanged, DirectMessagesTopic, Document, EphemeralMessageId,
-    ExternalReplyInfo, ForumTopicClosed, ForumTopicCreated, ForumTopicEdited, ForumTopicReopened,
-    Game, GeneralForumTopicHidden, GeneralForumTopicUnhidden, GiftInfo, Giveaway,
-    GiveawayCompleted, GiveawayCreated, GiveawayWinners, GuestQueryId, InlineKeyboardMarkup,
-    Invoice, LinkPreviewOptions, LivePhoto, Location, ManagedBotCreated, MaybeInaccessibleMessage,
-    MessageAutoDeleteTimerChanged, MessageEntity, MessageEntityRef, MessageId, MessageOrigin,
-    PaidMediaInfo, PaidMessagePriceChanged, PassportData, PhotoSize, Poll, PollOptionAdded,
-    PollOptionDeleted, ProximityAlertTriggered, RefundedPayment, RichMessage, Sticker, Story,
-    SuccessfulPayment, SuggestedPostApprovalFailed, SuggestedPostApproved, SuggestedPostDeclined,
-    SuggestedPostInfo, SuggestedPostPaid, SuggestedPostRefunded, TextQuote, ThreadId, True,
-    UniqueGiftInfo, User, UsersShared, Venue, Video, VideoChatEnded, VideoChatParticipantsInvited,
-    VideoChatScheduled, VideoChatStarted, VideoNote, Voice, WebAppData, WriteAccessAllowed,
+    ChecklistTasksAdded, ChecklistTasksDone, CommunityChatAdded, CommunityChatJoined,
+    CommunityChatRemoved, Contact, Dice, DirectMessagePriceChanged, DirectMessagesTopic, Document,
+    EphemeralMessageId, ExternalReplyInfo, ForumTopicClosed, ForumTopicCreated, ForumTopicEdited,
+    ForumTopicReopened, Game, GeneralForumTopicHidden, GeneralForumTopicUnhidden, GiftInfo,
+    Giveaway, GiveawayCompleted, GiveawayCreated, GiveawayWinners, GuestQueryId,
+    InlineKeyboardMarkup, Invoice, LinkPreviewOptions, LivePhoto, Location, ManagedBotCreated,
+    MaybeInaccessibleMessage, MessageAutoDeleteTimerChanged, MessageEntity, MessageEntityRef,
+    MessageId, MessageOrigin, PaidMediaInfo, PaidMessagePriceChanged, PassportData, PhotoSize,
+    Poll, PollOptionAdded, PollOptionDeleted, ProximityAlertTriggered, RefundedPayment,
+    RichMessage, Sticker, Story, SuccessfulPayment, SuggestedPostApprovalFailed,
+    SuggestedPostApproved, SuggestedPostDeclined, SuggestedPostInfo, SuggestedPostPaid,
+    SuggestedPostRefunded, TextQuote, ThreadId, True, UniqueGiftInfo, User, UsersShared, Venue,
+    Video, VideoChatEnded, VideoChatParticipantsInvited, VideoChatScheduled, VideoChatStarted,
+    VideoNote, Voice, WebAppData, WriteAccessAllowed,
 };
 
 /// This object represents a message.
@@ -236,6 +237,7 @@ pub enum MessageKind {
     PollOptionAdded(MessagePollOptionAdded),
     PollOptionDeleted(MessagePollOptionDeleted),
     CommunityChatAdded(MessageCommunityChatAdded),
+    CommunityChatJoined(MessageCommunityChatJoined),
     CommunityChatRemoved(MessageCommunityChatRemoved),
     /// An empty, content-less message, that can appear in callback queries
     /// attached to old messages.
@@ -346,11 +348,12 @@ const KNOWN_MODELLED_CONTENT_KEYS: &[&str] = &[
     "poll_option_added",
     "poll_option_deleted",
     "community_chat_added",
+    "community_chat_joined",
     "community_chat_removed",
 ];
 
 const KNOWN_UNMODELLED_CONTENT_KEYS: &[&str] =
-    &["widget", "community_chat_joined", "paid_messages_waived", "ton_wallet_transfer"];
+    &["widget", "paid_messages_waived", "ton_wallet_transfer"];
 
 struct EmptyFallback {
     failed_modelled: Vec<String>,
@@ -497,6 +500,7 @@ enum MessageKindDe {
     PollOptionAdded(MessagePollOptionAdded),
     PollOptionDeleted(MessagePollOptionDeleted),
     CommunityChatAdded(MessageCommunityChatAdded),
+    CommunityChatJoined(MessageCommunityChatJoined),
     CommunityChatRemoved(MessageCommunityChatRemoved),
     Empty(EmptyFallback),
 }
@@ -562,6 +566,7 @@ impl From<MessageKindDe> for MessageKind {
             MessageKindDe::PollOptionAdded(v) => Self::PollOptionAdded(v),
             MessageKindDe::PollOptionDeleted(v) => Self::PollOptionDeleted(v),
             MessageKindDe::CommunityChatAdded(v) => Self::CommunityChatAdded(v),
+            MessageKindDe::CommunityChatJoined(v) => Self::CommunityChatJoined(v),
             MessageKindDe::CommunityChatRemoved(v) => Self::CommunityChatRemoved(v),
             MessageKindDe::Empty(_) => Self::Empty {},
         }
@@ -629,6 +634,7 @@ const _: fn(MessageKind) -> MessageKindDe = |kind| match kind {
     MessageKind::PollOptionAdded(v) => MessageKindDe::PollOptionAdded(v),
     MessageKind::PollOptionDeleted(v) => MessageKindDe::PollOptionDeleted(v),
     MessageKind::CommunityChatAdded(v) => MessageKindDe::CommunityChatAdded(v),
+    MessageKind::CommunityChatJoined(v) => MessageKindDe::CommunityChatJoined(v),
     MessageKind::CommunityChatRemoved(v) => MessageKindDe::CommunityChatRemoved(v),
     MessageKind::Empty {} => MessageKindDe::Empty(EmptyFallback {
         failed_modelled: Vec::new(),
@@ -1623,6 +1629,14 @@ pub struct MessageCommunityChatAdded {
 #[serde_with::skip_serializing_none]
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(schemars::JsonSchema))]
+pub struct MessageCommunityChatJoined {
+    /// Service message: chat was joined by a user from a community.
+    pub community_chat_joined: CommunityChatJoined,
+}
+
+#[serde_with::skip_serializing_none]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(schemars::JsonSchema))]
 pub struct MessageCommunityChatRemoved {
     /// Service message: chat or bot was removed from a community.
     pub community_chat_removed: CommunityChatRemoved,
@@ -1652,9 +1666,9 @@ mod getters {
 
     use super::{
         MediaGroupId, MessageChatBackground, MessageChatBoostAdded, MessageChatOwnerChanged,
-        MessageChatOwnerLeft, MessageCommunityChatAdded, MessageCommunityChatRemoved,
-        MessageForumTopicClosed, MessageForumTopicCreated, MessageForumTopicEdited,
-        MessageForumTopicReopened, MessageGeneralForumTopicHidden,
+        MessageChatOwnerLeft, MessageCommunityChatAdded, MessageCommunityChatJoined,
+        MessageCommunityChatRemoved, MessageForumTopicClosed, MessageForumTopicCreated,
+        MessageForumTopicEdited, MessageForumTopicReopened, MessageGeneralForumTopicHidden,
         MessageGeneralForumTopicUnhidden, MessageGiftInfo, MessageGiftUpgradeSent, MessageGiveaway,
         MessageGiveawayCompleted, MessageGiveawayCreated, MessageGiveawayWinners,
         MessageManagedBotCreated, MessageMessageAutoDeleteTimerChanged,
@@ -2827,6 +2841,16 @@ mod getters {
         }
 
         #[must_use]
+        pub fn community_chat_joined(&self) -> Option<&types::CommunityChatJoined> {
+            match &self.kind {
+                CommunityChatJoined(MessageCommunityChatJoined { community_chat_joined }) => {
+                    Some(community_chat_joined)
+                }
+                _ => None,
+            }
+        }
+
+        #[must_use]
         pub fn community_chat_removed(&self) -> Option<&types::CommunityChatRemoved> {
             match &self.kind {
                 CommunityChatRemoved(MessageCommunityChatRemoved { community_chat_removed }) => {
@@ -3089,6 +3113,11 @@ impl Message {
             .chain(flatten(self.caption_entities().map(mentioned_users_from_entities)))
             .chain(flatten(
                 self.gift_info()
+                    .and_then(|g| g.entities.as_deref())
+                    .map(mentioned_users_from_entities),
+            ))
+            .chain(flatten(
+                self.unique_gift_info()
                     .and_then(|g| g.entities.as_deref())
                     .map(mentioned_users_from_entities),
             ))

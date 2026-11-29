@@ -123,6 +123,11 @@ pub struct Administrator {
     /// groups and supergroups only
     pub can_manage_tags: Option<bool>,
 
+    /// `true`, if the administrator can manage chat welcome messages or
+    /// directly send them in the case of bots
+    #[serde(default)]
+    pub can_send_welcome_messages: bool,
+
     /// `true` if the administrator can add new administrators with a subset of
     /// his own privileges or demote administrators that he has promoted,
     /// directly or indirectly (promoted by administrators that were appointed
@@ -623,6 +628,21 @@ impl ChatMemberKind {
         }
     }
 
+    /// Returns `true` if the user can manage chat welcome messages (or directly
+    /// send them in the case of bots).
+    ///
+    /// [`can_send_welcome_messages`]: Administrator::can_send_welcome_messages
+    #[must_use]
+    pub fn can_send_welcome_messages(&self) -> bool {
+        match self {
+            Self::Owner(_) => true,
+            Self::Administrator(Administrator { can_send_welcome_messages, .. }) => {
+                *can_send_welcome_messages
+            }
+            Self::Member(_) | Self::Restricted(_) | Self::Left | Self::Banned(_) => false,
+        }
+    }
+
     /// Returns `true` if the user can add new administrators with a subset of
     /// his own privileges or demote administrators that he has promoted,
     /// directly or indirectly (promoted by administrators that were appointed
@@ -800,6 +820,7 @@ mod tests {
                 can_manage_direct_messages: true,
                 can_manage_tags: None,
                 can_manage_topics: false,
+                can_send_welcome_messages: false,
             }),
         };
         let actual = serde_json::from_str::<ChatMember>(json).unwrap();
@@ -1011,5 +1032,16 @@ mod tests {
             }
             other => panic!("expected restricted, got {other:?}"),
         }
+
+        assert!(!group_admin.can_send_welcome_messages());
+        assert!(owner.can_send_welcome_messages());
+        assert!(!member_with_tag.can_send_welcome_messages());
+
+        let welcome_admin_json = group_admin_omitted_with_pin_json.replace(
+            r#""can_pin_messages": true"#,
+            r#""can_pin_messages": true, "can_send_welcome_messages": true"#,
+        );
+        let welcome_admin: ChatMember = serde_json::from_str(&welcome_admin_json).unwrap();
+        assert!(welcome_admin.can_send_welcome_messages());
     }
 }

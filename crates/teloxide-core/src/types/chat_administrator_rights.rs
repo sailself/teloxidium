@@ -68,6 +68,11 @@ pub struct ChatAdministratorRights {
     /// `true`, if the administrator can edit the tags of regular members; for
     /// groups and supergroups only
     pub can_manage_tags: Option<bool>,
+
+    /// `true`, if the administrator can manage chat welcome messages or
+    /// directly send them in the case of bots
+    #[serde(default)]
+    pub can_send_welcome_messages: bool,
 }
 
 #[cfg(test)]
@@ -110,10 +115,18 @@ mod tests {
         let channel_rights: ChatAdministratorRights = serde_json::from_str(channel_json).unwrap();
         assert_eq!(channel_rights.can_manage_direct_messages, Some(true));
         assert_eq!(channel_rights.can_manage_tags, None);
+        assert!(!channel_rights.can_send_welcome_messages);
         let serialized_channel = serde_json::to_string(&channel_rights).unwrap();
         assert!(!serialized_channel.contains("can_manage_tags"));
         let channel_roundtrip: ChatAdministratorRights =
             serde_json::from_str(&serialized_channel).unwrap();
         assert_eq!(channel_rights, channel_roundtrip);
+
+        let welcome_json = channel_json.replace(
+            r#""can_manage_direct_messages": true"#,
+            r#""can_manage_direct_messages": true, "can_send_welcome_messages": true"#,
+        );
+        let welcome_rights: ChatAdministratorRights = serde_json::from_str(&welcome_json).unwrap();
+        assert!(welcome_rights.can_send_welcome_messages);
     }
 }

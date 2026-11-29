@@ -3,7 +3,7 @@ use derive_more::derive::From;
 use reqwest::Url;
 use serde::{Deserialize, Serialize};
 
-use crate::types::{CustomEmojiId, User};
+use crate::types::{CustomEmojiId, RichMessageButton, User};
 
 /// This object represents a rich formatted text.
 ///
@@ -62,10 +62,21 @@ pub enum RichTextFormatted {
     Hashtag(RichTextHashtag),
     Cashtag(RichTextCashtag),
     BotCommand(RichTextBotCommand),
+    Button(RichTextButton),
     Anchor(RichTextAnchor),
     AnchorLink(RichTextAnchorLink),
     Reference(RichTextReference),
     ReferenceLink(RichTextReferenceLink),
+}
+
+/// An inline button inside [`RichText`].
+///
+/// [The official docs](https://core.telegram.org/bots/api#richtextbutton).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(schemars::JsonSchema))]
+pub struct RichTextButton {
+    /// The button.
+    pub button: RichMessageButton,
 }
 
 /// A bold text.

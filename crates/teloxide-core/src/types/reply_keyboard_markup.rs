@@ -58,6 +58,11 @@ pub struct KeyboardMarkup {
     /// [`Message`]: crate::types::Message
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub selective: bool,
+
+    /// Pass `true` if the reply interface must be shown to the user, as if
+    /// they had manually selected the bot's message and tapped 'Reply'.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub force_reply: bool,
 }
 
 impl KeyboardMarkup {
@@ -74,6 +79,7 @@ impl KeyboardMarkup {
             one_time_keyboard: false,
             input_field_placeholder: String::new(),
             selective: false,
+            force_reply: false,
         }
     }
 
@@ -129,6 +135,13 @@ impl KeyboardMarkup {
     pub fn selective(self) -> Self {
         Self { selective: true, ..self }
     }
+
+    /// Sets [`force_reply`] to `true`.
+    ///
+    /// [`force_reply`]: KeyboardMarkup::force_reply
+    pub fn force_reply(self) -> Self {
+        Self { force_reply: true, ..self }
+    }
 }
 
 #[cfg(test)]
@@ -165,5 +178,10 @@ mod tests {
         let expected = r#"{"keyboard":[[{"text":"a"},{"text":"b"},{"text":"c"},{"text":"d"}]],"is_persistent":true,"resize_keyboard":true,"one_time_keyboard":true,"selective":true}"#;
 
         assert!(serde_json::ser::to_string(&keyboard_markup).is_ok_and(|s| s.eq(expected)));
+
+        let forced = KeyboardMarkup::new(vec![vec![KeyboardButton::new("reply")]]).force_reply();
+        let forced_json = serde_json::to_value(&forced).unwrap();
+        assert_eq!(forced_json["force_reply"], true);
+        assert_eq!(serde_json::from_value::<KeyboardMarkup>(forced_json).unwrap(), forced);
     }
 }

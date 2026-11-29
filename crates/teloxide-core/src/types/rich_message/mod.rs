@@ -7,11 +7,12 @@ use url::Url;
 use crate::types::{FileId, MessageEntity, MessageEntityKind, User};
 
 mod blocks;
+mod button;
 mod input;
 mod input_blocks;
 mod text;
 
-pub use self::{blocks::*, input::*, input_blocks::*, text::*};
+pub use self::{blocks::*, button::*, input::*, input_blocks::*, text::*};
 
 /// An incoming [rich formatted message](https://core.telegram.org/bots/api#richmessage).
 #[serde_with::skip_serializing_none]
@@ -671,5 +672,161 @@ mod tests {
         };
         assert!(html_and_blocks.validate().is_err());
         assert!(serde_json::to_value(&html_and_blocks).is_ok());
+    }
+
+    #[test]
+    fn bot_api_10_3_buttons_blocks_and_is_compact_roundtrip_and_projection() {
+        use crate::types::{
+            CopyTextButton, Document, FileMeta, InputMediaDocument, LoginUrl,
+            SwitchInlineQueryChosenChat, WebAppInfo,
+        };
+
+        let url = reqwest::Url::parse("https://example.com").unwrap();
+        let login_url = LoginUrl {
+            url: reqwest::Url::parse("https://example.com/login").unwrap(),
+            forward_text: None,
+            bot_username: None,
+            request_write_access: None,
+        };
+        let buttons = vec![
+            RichMessageButton::url("Open", url.clone()).style(RichMessageButtonStyle::Primary),
+            RichMessageButton::callback("Run", "act:1").style(RichMessageButtonStyle::Link),
+            RichMessageButton::web_app("App", WebAppInfo { url: url.clone() })
+                .style(RichMessageButtonStyle::Success),
+            RichMessageButton::login("Login", login_url).style(RichMessageButtonStyle::Danger),
+            RichMessageButton::switch_inline_query("Inline", "q"),
+            RichMessageButton::switch_inline_query_current_chat("Here", "curr"),
+            RichMessageButton::switch_inline_query_chosen_chat(
+                "Pick",
+                SwitchInlineQueryChosenChat {
+                    query: Some("room".into()),
+                    allow_user_chats: true,
+                    allow_bot_chats: false,
+                    allow_group_chats: true,
+                    allow_channel_chats: false,
+                },
+            ),
+            RichMessageButton::copy_text("Copy", CopyTextButton { text: "secret".into() }),
+            RichMessageButton::disabled("Disabled"),
+        ];
+        for btn in &buttons {
+            let v = serde_json::to_value(btn).unwrap();
+            assert_eq!(serde_json::from_value::<RichMessageButton>(v).unwrap(), *btn);
+        }
+
+        // Unknown button style is omitted on serialize, unknown action fields
+        // round-trip, and action-less buttons are rejected.
+        let unknown_btn: RichMessageButton = serde_json::from_value(json!({
+            "text": "Future",
+            "style": "holographic",
+            "future_action": {"x": 1}
+        }))
+        .unwrap();
+        assert_eq!(unknown_btn.style, Some(RichMessageButtonStyle::Unknown));
+        assert!(matches!(
+            &unknown_btn.kind,
+            RichMessageButtonKind::Unknown(m) if m.get("future_action") == Some(&json!({"x": 1}))
+        ));
+        let unknown_ser = serde_json::to_value(&unknown_btn).unwrap();
+        assert_eq!(unknown_ser, json!({"text": "Future", "future_action": {"x": 1}}));
+        let unknown_roundtrip: RichMessageButton = serde_json::from_value(unknown_ser).unwrap();
+        assert_eq!(unknown_roundtrip.kind, unknown_btn.kind);
+
+        assert!(serde_json::from_value::<RichMessageButton>(json!({"text": "NoAction"})).is_err());
+
+        let rich_json = json!({
+            "blocks": [
+                {
+                    "type": "paragraph",
+                    "text": {"type": "button", "button": {"text": "Inline", "callback_data": "cb", "style": "link"}}
+                },
+                {
+                    "type": "buttons",
+                    "buttons": [
+                        {"text": "Docs", "url": "https://example.com/docs", "style": "primary"},
+                        {"text": "Wait", "disabled": {}}
+                    ],
+                    "align": "center"
+                },
+                {
+                    "type": "expandable_blockquote",
+                    "blocks": [{"type": "paragraph", "text": "Collapsed detail"}],
+                    "credit": "Spec"
+                },
+                {
+                    "type": "document",
+                    "document": {
+                        "file_id": "doc-1",
+                        "file_unique_id": "doc-u1",
+                        "file_name": "manual.pdf",
+                        "mime_type": "application/pdf"
+                    },
+                    "caption": {"text": "Read me"}
+                },
+                {
+                    "type": "table",
+                    "cells": [[{"text": "C"}]],
+                    "is_compact": true
+                }
+            ]
+        });
+        let parsed_rm: RichMessage = serde_json::from_value(rich_json.clone()).unwrap();
+        let typed = parsed_rm.blocks_typed().unwrap();
+        assert_eq!(typed.len(), 5);
+        assert!(
+            matches!(&typed[1], RichBlock::Buttons(b) if b.align == Some(RichBlockButtonsAlign::Center))
+        );
+        assert!(matches!(&typed[2], RichBlock::ExpandableBlockQuotation(q) if q.blocks.len() == 1));
+        assert!(
+            matches!(&typed[3], RichBlock::Document(RichBlockDocument { document: Document { file: FileMeta { id, .. }, .. }, .. }) if id.0 == "doc-1")
+        );
+        assert!(matches!(&typed[4], RichBlock::Table(t) if t.is_compact));
+
+        let projected = parsed_rm.project();
+        assert!(projected.text.contains("Docs"));
+        assert!(projected.text.contains("Collapsed detail"));
+        assert_eq!(projected.media.len(), 1);
+        assert_eq!(projected.media[0].kind, RichMediaKind::Document);
+
+        let input_blocks_json = json!([
+            {
+                "type": "buttons",
+                "buttons": [{"text": "Go", "callback_data": "go", "style": "link"}],
+                "align": "right"
+            },
+            {
+                "type": "expandable_blockquote",
+                "blocks": [{"type": "paragraph", "text": "Nested"}]
+            },
+            {
+                "type": "document",
+                "document": {"type": "document", "media": "doc-file-id"},
+                "caption": {"text": "Manual"}
+            },
+            {
+                "type": "table",
+                "cells": [[{"text": "A", "align": "left", "valign": "middle"}]],
+                "is_compact": true
+            }
+        ]);
+        let input_blocks: Vec<InputRichBlock> =
+            serde_json::from_value(input_blocks_json.clone()).unwrap();
+        assert_eq!(serde_json::to_value(&input_blocks).unwrap(), input_blocks_json);
+
+        // Missing or mismatched inner `type` tag in InputRichBlockDocument must fail.
+        assert!(serde_json::from_value::<InputRichBlock>(json!({
+            "type": "document",
+            "document": {"media": "doc-1"}
+        }))
+        .is_err());
+        assert!(serde_json::from_value::<InputRichBlock>(json!({
+            "type": "document",
+            "document": {"type": "photo", "media": "doc-1"}
+        }))
+        .is_err());
+        let _ = InputRichBlockDocument {
+            document: InputMediaDocument::new(crate::types::InputFile::file_id("doc-1".into())),
+            caption: None,
+        };
     }
 }

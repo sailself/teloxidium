@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## unreleased
 
+## 0.22.0 - 2026-11-28
+
+### Added
+
+- Support for Telegram Bot API 10.3: [**BC**]
+  - Add `RichMessageButton`, `RichMessageButtonKind`, `RichMessageButtonStyle` (including `Link`), `RichTextButton` (`RichTextFormatted::Button`), `RichBlockButtonsAlign`, `RichBlock{Buttons, ExpandableBlockQuotation, Document}`, `InputRichBlock{Buttons, ExpandableBlockQuotation, Document}`, and `is_compact` on `RichBlockTable` / `InputRichBlockTable`
+  - Add `ephemeral_message_parameters` to `send_rich_message` and the 12 additional single-message send methods (`send_photo`, `send_live_photo`, `send_audio`, `send_document`, `send_video`, `send_animation`, `send_voice`, `send_video_note`, `send_location`, `send_venue`, `send_contact`, `send_sticker`) and share the callback-only `Throttle` bypass logic across all 14 methods
+  - Add `edit_ephemeral_message_caption::show_caption_above_media`, `can_stop` / `keep_on_stop` on `send_message_draft` / `send_rich_message_draft`, and `promote_chat_member::can_send_welcome_messages`
+  - Add `MessageGenerationStopped`, `UpdateKind::StoppedMessageGeneration`, `AllowedUpdate::StoppedMessageGeneration`, `CommunityChatJoined`, `MessageKind::CommunityChatJoined`, `ChatAdministratorRights::can_send_welcome_messages`, `Administrator::can_send_welcome_messages` / `ChatMemberKind::can_send_welcome_messages()`, `force_reply` on `InlineKeyboardMarkup` & `KeyboardMarkup`, `text` / `entities` / `is_private` on `UniqueGiftInfo`, and `DisabledButton` schema checking on `InlineKeyboardButtonKind`
+
+### Changed
+
+- Make `EditEphemeralMessageText::text` optional, add `EditEphemeralMessageText::rich_message`, drop `Eq`/`Hash` on `EditEphemeralMessageText`, and switch `Bot::EditEphemeralMessageText` from `JsonRequest` to `MultipartRequest` (removing positional `text` from `Requester::edit_ephemeral_message_text` / `ErasedRequester::edit_ephemeral_message_text` and skipping `DefaultParseMode` when `rich_message` is set) [**BC**]
+
 ## 0.21.0 - 2026-11-28
 
 ### Added

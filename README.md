@@ -5,13 +5,13 @@
     <img src="https://github.com/sailself/teloxidium/actions/workflows/ci.yml/badge.svg">
   </a>
   <a href="https://core.telegram.org/bots/api">
-    <img src="https://img.shields.io/badge/API%20coverage-Up%20to%2010.2%20(inclusively)-green.svg">
+    <img src="https://img.shields.io/badge/API%20coverage-Up%20to%2010.3%20(inclusively)-green.svg">
   </a>
   <a href="https://github.com/sailself/teloxidium/releases">
     <img src="https://img.shields.io/github/v/tag/sailself/teloxidium?label=release">
   </a>
 
-  A full-featured framework that empowers you to easily build [Telegram bots](https://telegram.org/blog/bot-revolution) using [Rust](https://www.rust-lang.org/). It handles all the difficult stuff so you can focus only on your business logic. Distributed via versioned Git tags (`v0.25.0`) from [`sailself/teloxidium`](https://github.com/sailself/teloxidium).
+  A full-featured framework that empowers you to easily build [Telegram bots](https://telegram.org/blog/bot-revolution) using [Rust](https://www.rust-lang.org/). It handles all the difficult stuff so you can focus only on your business logic. Distributed via versioned Git tags (`v0.26.0`) from [`sailself/teloxidium`](https://github.com/sailself/teloxidium).
 </div>
 
 ## Highlights
@@ -64,7 +64,7 @@ $ rustup override set nightly
  5. Run `cargo new my_bot`, enter the directory and put these lines into your `Cargo.toml`:
 ```toml
 [dependencies]
-teloxide = { git = "https://github.com/sailself/teloxidium", tag = "v0.25.0", features = ["macros"] }
+teloxide = { git = "https://github.com/sailself/teloxidium", tag = "v0.26.0", features = ["macros"] }
 log = "0.4"
 pretty_env_logger = "0.5"
 tokio = { version =  "1.39", features = ["rt-multi-thread", "macros"] }

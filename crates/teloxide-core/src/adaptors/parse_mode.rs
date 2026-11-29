@@ -524,7 +524,7 @@ impl VisitParseModes for EditMessageMediaInline {
 
 impl VisitParseModes for EditEphemeralMessageText {
     fn visit_parse_modes(&mut self, mut visitor: impl FnMut(&mut Option<ParseMode>)) {
-        if self.entities.is_none() {
+        if self.rich_message.is_none() && self.entities.is_none() {
             visitor(&mut self.parse_mode);
         }
     }
@@ -738,17 +738,25 @@ mod tests {
         let receiver = UserId(7);
         let eph_id = EphemeralMessageId(9);
 
-        let mut text_req = bot.edit_ephemeral_message_text(ChatId(42), receiver, eph_id, "*hi*");
+        let mut text_req =
+            bot.edit_ephemeral_message_text(ChatId(42), receiver, eph_id).text("*hi*");
         text_req.payload_mut().visit_parse_modes(|mode| _ = mode.get_or_insert(bot.parse_mode()));
         assert_eq!(text_req.payload_ref().parse_mode, Some(ParseMode::MarkdownV2));
 
         let mut text_entities_req = bot
-            .edit_ephemeral_message_text(ChatId(42), receiver, eph_id, "hi")
+            .edit_ephemeral_message_text(ChatId(42), receiver, eph_id)
+            .text("hi")
             .entities([MessageEntity::bold(0, 2)]);
         text_entities_req
             .payload_mut()
             .visit_parse_modes(|mode| _ = mode.get_or_insert(bot.parse_mode()));
         assert_eq!(text_entities_req.payload_ref().parse_mode, None);
+
+        let mut rich_req = bot
+            .edit_ephemeral_message_text(ChatId(42), receiver, eph_id)
+            .rich_message(InputRichMessage::markdown("**rich**"));
+        rich_req.payload_mut().visit_parse_modes(|mode| _ = mode.get_or_insert(bot.parse_mode()));
+        assert_eq!(rich_req.payload_ref().parse_mode, None);
 
         let mut cap_req =
             bot.edit_ephemeral_message_caption(ChatId(42), receiver, eph_id).caption("_cap_");

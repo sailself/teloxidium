@@ -40,7 +40,7 @@
 //! [github]: https://github.com/WaffleLapkin/tg-methods-schema
 
 Schema(
-    api_version: ApiVersion(ver: "10.2", date: "July 14, 2026"),
+    api_version: ApiVersion(ver: "10.3", date: "August 24, 2026"),
     methods: [
         Method(
             names: ("getUpdates", "GetUpdates", "get_updates"),
@@ -350,6 +350,11 @@ Schema(
                     descr: Doc(md: "Identifier of the direct messages topic to which the message will be sent; required if the message is sent to a direct messages chat"),
                 ),
                 Param(
+                    name: "ephemeral_message_parameters",
+                    ty: Option(RawTy("EphemeralMessageParameters")),
+                    descr: Doc(md: "A JSON-serialized object containing the parameters of the ephemeral message to send"),
+                ),
+                Param(
                     name: "rich_message",
                     ty: RawTy("InputRichMessage"),
                     descr: Doc(md: "The message to be sent"),
@@ -426,6 +431,16 @@ Schema(
                     name: "rich_message",
                     ty: RawTy("InputRichMessage"),
                     descr: Doc(md: "The partial message to be streamed. Direct upload of new files and explicit upload of files by a URL aren't supported."),
+                ),
+                Param(
+                    name: "can_stop",
+                    ty: Option(bool),
+                    descr: Doc(md: "Pass `true` to show the user a button to stop further drafts. The bot will receive a `stopped_message_generation` update if the user presses the button."),
+                ),
+                Param(
+                    name: "keep_on_stop",
+                    ty: Option(bool),
+                    descr: Doc(md: "Pass `true` to keep the draft in the chat when the button is pressed. The draft will still disappear after a short time or if the bot sends a message. To fully preserve the partial draft, the bot should send it as a new message."),
                 ),
             ],
         ),
@@ -515,6 +530,16 @@ Schema(
                     descr: Doc(
                         md: "A JSON-serialized list of special entities that appear in message text, which can be specified instead of *parse\\_mode*",
                     ),
+                ),
+                Param(
+                    name: "can_stop",
+                    ty: Option(bool),
+                    descr: Doc(md: "Pass `true` to show the user a button to stop further drafts. The bot will receive a `stopped_message_generation` update if the user presses the button."),
+                ),
+                Param(
+                    name: "keep_on_stop",
+                    ty: Option(bool),
+                    descr: Doc(md: "Pass `true` to keep the draft in the chat when the button is pressed. The draft will still disappear after a short time or if the bot sends a message. To fully preserve the partial draft, the bot should send it as a new message."),
                 ),
             ],
         ),
@@ -836,6 +861,11 @@ Schema(
                     descr: Doc(md: "Identifier of the direct messages topic to which the message will be sent; required if the message is sent to a direct messages chat"),
                 ),
                 Param(
+                    name: "ephemeral_message_parameters",
+                    ty: Option(RawTy("EphemeralMessageParameters")),
+                    descr: Doc(md: "A JSON-serialized object containing the parameters of the ephemeral message to send"),
+                ),
+                Param(
                     name: "photo",
                     ty: RawTy("InputFile"),
                     descr: Doc(
@@ -946,6 +976,11 @@ Schema(
                     name: "direct_messages_topic_id",
                     ty: Option(RawTy("TopicId")),
                     descr: Doc(md: "Identifier of the direct messages topic to which the message will be sent; required if the message is sent to a direct messages chat"),
+                ),
+                Param(
+                    name: "ephemeral_message_parameters",
+                    ty: Option(RawTy("EphemeralMessageParameters")),
+                    descr: Doc(md: "A JSON-serialized object containing the parameters of the ephemeral message to send"),
                 ),
                 Param(
                     name: "live_photo",
@@ -1069,6 +1104,11 @@ Schema(
                     name: "direct_messages_topic_id",
                     ty: Option(RawTy("TopicId")),
                     descr: Doc(md: "Identifier of the direct messages topic to which the message will be sent; required if the message is sent to a direct messages chat"),
+                ),
+                Param(
+                    name: "ephemeral_message_parameters",
+                    ty: Option(RawTy("EphemeralMessageParameters")),
+                    descr: Doc(md: "A JSON-serialized object containing the parameters of the ephemeral message to send"),
                 ),
                 Param(
                     name: "audio",
@@ -1196,6 +1236,11 @@ Schema(
                     descr: Doc(md: "Identifier of the direct messages topic to which the message will be sent; required if the message is sent to a direct messages chat"),
                 ),
                 Param(
+                    name: "ephemeral_message_parameters",
+                    ty: Option(RawTy("EphemeralMessageParameters")),
+                    descr: Doc(md: "A JSON-serialized object containing the parameters of the ephemeral message to send"),
+                ),
+                Param(
                     name: "document",
                     ty: RawTy("InputFile"),
                     descr: Doc(
@@ -1312,6 +1357,11 @@ Schema(
                     name: "direct_messages_topic_id",
                     ty: Option(RawTy("TopicId")),
                     descr: Doc(md: "Identifier of the direct messages topic to which the message will be sent; required if the message is sent to a direct messages chat"),
+                ),
+                Param(
+                    name: "ephemeral_message_parameters",
+                    ty: Option(RawTy("EphemeralMessageParameters")),
+                    descr: Doc(md: "A JSON-serialized object containing the parameters of the ephemeral message to send"),
                 ),
                 Param(
                     name: "video",
@@ -1468,6 +1518,11 @@ Schema(
                     descr: Doc(md: "Identifier of the direct messages topic to which the message will be sent; required if the message is sent to a direct messages chat"),
                 ),
                 Param(
+                    name: "ephemeral_message_parameters",
+                    ty: Option(RawTy("EphemeralMessageParameters")),
+                    descr: Doc(md: "A JSON-serialized object containing the parameters of the ephemeral message to send"),
+                ),
+                Param(
                     name: "animation",
                     ty: RawTy("InputFile"),
                     descr: Doc(
@@ -1607,6 +1662,11 @@ Schema(
                     descr: Doc(md: "Identifier of the direct messages topic to which the message will be sent; required if the message is sent to a direct messages chat"),
                 ),
                 Param(
+                    name: "ephemeral_message_parameters",
+                    ty: Option(RawTy("EphemeralMessageParameters")),
+                    descr: Doc(md: "A JSON-serialized object containing the parameters of the ephemeral message to send"),
+                ),
+                Param(
                     name: "voice",
                     ty: RawTy("InputFile"),
                     descr: Doc(
@@ -1715,6 +1775,11 @@ Schema(
                     name: "direct_messages_topic_id",
                     ty: Option(RawTy("TopicId")),
                     descr: Doc(md: "Identifier of the direct messages topic to which the message will be sent; required if the message is sent to a direct messages chat"),
+                ),
+                Param(
+                    name: "ephemeral_message_parameters",
+                    ty: Option(RawTy("EphemeralMessageParameters")),
+                    descr: Doc(md: "A JSON-serialized object containing the parameters of the ephemeral message to send"),
                 ),
                 Param(
                     name: "video_note",
@@ -1992,6 +2057,11 @@ Schema(
                     name: "direct_messages_topic_id",
                     ty: Option(RawTy("TopicId")),
                     descr: Doc(md: "Identifier of the direct messages topic to which the message will be sent; required if the message is sent to a direct messages chat"),
+                ),
+                Param(
+                    name: "ephemeral_message_parameters",
+                    ty: Option(RawTy("EphemeralMessageParameters")),
+                    descr: Doc(md: "A JSON-serialized object containing the parameters of the ephemeral message to send"),
                 ),
                 Param(
                     name: "latitude",
@@ -2344,6 +2414,11 @@ Schema(
                     descr: Doc(md: "Identifier of the direct messages topic to which the message will be sent; required if the message is sent to a direct messages chat"),
                 ),
                 Param(
+                    name: "ephemeral_message_parameters",
+                    ty: Option(RawTy("EphemeralMessageParameters")),
+                    descr: Doc(md: "A JSON-serialized object containing the parameters of the ephemeral message to send"),
+                ),
+                Param(
                     name: "latitude",
                     ty: f64,
                     descr: Doc(md: "Latitude of new location"),
@@ -2461,6 +2536,11 @@ Schema(
                     name: "direct_messages_topic_id",
                     ty: Option(RawTy("TopicId")),
                     descr: Doc(md: "Identifier of the direct messages topic to which the message will be sent; required if the message is sent to a direct messages chat"),
+                ),
+                Param(
+                    name: "ephemeral_message_parameters",
+                    ty: Option(RawTy("EphemeralMessageParameters")),
+                    descr: Doc(md: "A JSON-serialized object containing the parameters of the ephemeral message to send"),
                 ),
                 Param(
                     name: "phone_number",
@@ -3322,6 +3402,11 @@ Schema(
                     name: "can_manage_tags",
                     ty: Option(bool),
                     descr: Doc(md: "Pass True if the administrator can edit the tags of regular members; for groups and supergroups only")
+                ),
+                Param(
+                    name: "can_send_welcome_messages",
+                    ty: Option(bool),
+                    descr: Doc(md: "Pass True if the administrator can manage chat welcome messages or directly send them in the case of bots")
                 ),
             ],
         ),
@@ -5203,7 +5288,7 @@ Schema(
         Method(
             names: ("editEphemeralMessageText", "EditEphemeralMessageText", "edit_ephemeral_message_text"),
             return_ty: True,
-            doc: Doc(md: "Use this method to edit an ephemeral text message. Note that it is not guaranteed that the user will receive the message edit event, especially if they are offline. Returns _True_ on success."),
+            doc: Doc(md: "Use this method to edit an ephemeral text or rich message. Note that it is not guaranteed that the user will receive the message edit event, especially if they are offline. Returns _True_ on success."),
             tg_doc: "https://core.telegram.org/bots/api#editephemeralmessagetext",
             tg_category: "Updating messages",
             params: [
@@ -5224,8 +5309,8 @@ Schema(
                 ),
                 Param(
                     name: "text",
-                    ty: String,
-                    descr: Doc(md: "New text of the message, 1-4096 characters after entity parsing"),
+                    ty: Option(String),
+                    descr: Doc(md: "New text of the message, 1-4096 characters after entity parsing; required if rich\\_message isn't specified"),
                 ),
                 Param(
                     name: "parse_mode",
@@ -5239,6 +5324,11 @@ Schema(
                     name: "entities",
                     ty: Option(ArrayOf(RawTy("MessageEntity"))),
                     descr: Doc(md: "List of special entities that appear in message text, which can be specified instead of _parse\\_mode_"),
+                ),
+                Param(
+                    name: "rich_message",
+                    ty: Option(RawTy("InputRichMessage")),
+                    descr: Doc(md: "New rich content of the message; required if text isn't specified"),
                 ),
                 Param(
                     name: "link_preview_options",
@@ -5280,7 +5370,7 @@ Schema(
                 Param(
                     name: "media",
                     ty: RawTy("InputMedia"),
-                    descr: Doc(md: "A JSON-serialized object for the new media content of the message. Direct upload of new files via `attach://` requires Bot API 10.3 or newer (Bot API 10.2 servers accept `file_id` or HTTP URLs)."),
+                    descr: Doc(md: "A JSON-serialized object for the new media content of the message"),
                 ),
                 Param(
                     name: "reply_markup",
@@ -5331,6 +5421,11 @@ Schema(
                     name: "caption_entities",
                     ty: Option(ArrayOf(RawTy("MessageEntity"))),
                     descr: Doc(md: "List of special entities that appear in the caption, which can be specified instead of _parse\\_mode_"),
+                ),
+                Param(
+                    name: "show_caption_above_media",
+                    ty: Option(bool),
+                    descr: Doc(md: "Pass `true` if the caption must be shown above the message media. Supported only for animation, live photo, photo and video messages."),
                 ),
                 Param(
                     name: "reply_markup",
@@ -5465,6 +5560,11 @@ Schema(
                     name: "direct_messages_topic_id",
                     ty: Option(RawTy("TopicId")),
                     descr: Doc(md: "Identifier of the direct messages topic to which the message will be sent; required if the message is sent to a direct messages chat"),
+                ),
+                Param(
+                    name: "ephemeral_message_parameters",
+                    ty: Option(RawTy("EphemeralMessageParameters")),
+                    descr: Doc(md: "A JSON-serialized object containing the parameters of the ephemeral message to send"),
                 ),
                 Param(
                     name: "sticker",

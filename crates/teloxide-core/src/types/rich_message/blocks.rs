@@ -1,6 +1,8 @@
 use serde::{Deserialize, Deserializer, Serialize};
 
-use crate::types::{Animation, Audio, Location, PhotoSize, RichText, Video, Voice};
+use crate::types::{
+    Animation, Audio, Document, Location, PhotoSize, RichMessageButton, RichText, Video, Voice,
+};
 
 /// Caption of a rich formatted block.
 ///
@@ -163,6 +165,8 @@ pub enum RichBlock {
     List(RichBlockList),
     #[serde(rename = "blockquote")]
     BlockQuotation(RichBlockBlockQuotation),
+    #[serde(rename = "expandable_blockquote")]
+    ExpandableBlockQuotation(RichBlockExpandableBlockQuotation),
     #[serde(rename = "pullquote")]
     PullQuotation(RichBlockPullQuotation),
     #[serde(rename = "collage")]
@@ -175,10 +179,14 @@ pub enum RichBlock {
     Details(RichBlockDetails),
     #[serde(rename = "map")]
     Map(RichBlockMap),
+    #[serde(rename = "buttons")]
+    Buttons(RichBlockButtons),
     #[serde(rename = "animation")]
     Animation(RichBlockAnimation),
     #[serde(rename = "audio")]
     Audio(RichBlockAudio),
+    #[serde(rename = "document")]
+    Document(RichBlockDocument),
     #[serde(rename = "photo")]
     Photo(RichBlockPhoto),
     #[serde(rename = "video")]
@@ -284,6 +292,55 @@ pub struct RichBlockBlockQuotation {
     pub credit: Option<RichText>,
 }
 
+/// A block quotation (`<blockquote>`), which can be expanded or collapsed back.
+///
+/// Matches Bot API 10.5's `blocks` representation directly.
+///
+/// [The official docs](https://core.telegram.org/bots/api#richblockexpandableblockquotation).
+#[serde_with::skip_serializing_none]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(schemars::JsonSchema))]
+pub struct RichBlockExpandableBlockQuotation {
+    /// Content of the block.
+    pub blocks: Vec<RichBlock>,
+    /// Credit of the block.
+    pub credit: Option<RichText>,
+}
+
+/// Horizontal alignment of buttons inside [`RichBlockButtons`] or
+/// [`InputRichBlockButtons`](crate::types::InputRichBlockButtons).
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(schemars::JsonSchema))]
+#[serde(rename_all = "snake_case")]
+pub enum RichBlockButtonsAlign {
+    Left,
+    Center,
+    Right,
+    #[cfg_attr(test, schemars(skip))]
+    #[serde(other)]
+    Unknown,
+}
+
+impl RichBlockButtonsAlign {
+    pub(crate) fn is_none_or_unknown(align: &Option<Self>) -> bool {
+        matches!(align, None | Some(Self::Unknown))
+    }
+}
+
+/// A block containing a row of [`RichMessageButton`]s (`<tg-button-row>`).
+///
+/// [The official docs](https://core.telegram.org/bots/api#richblockbuttons).
+#[serde_with::skip_serializing_none]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(schemars::JsonSchema))]
+pub struct RichBlockButtons {
+    /// The buttons.
+    pub buttons: Vec<RichMessageButton>,
+    /// Horizontal alignment of the buttons.
+    #[serde(skip_serializing_if = "RichBlockButtonsAlign::is_none_or_unknown")]
+    pub align: Option<RichBlockButtonsAlign>,
+}
+
 /// A quotation with centered text (`<aside>`).
 ///
 /// [The official docs](https://core.telegram.org/bots/api#richblockpullquotation).
@@ -338,6 +395,9 @@ pub struct RichBlockTable {
     /// `true`, if the table is striped.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub is_striped: bool,
+    /// `true`, if table cells have smaller indents.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub is_compact: bool,
     /// Caption of the table.
     pub caption: Option<RichText>,
 }
@@ -401,6 +461,19 @@ pub struct RichBlockAnimation {
 pub struct RichBlockAudio {
     /// The audio.
     pub audio: Audio,
+    /// Caption of the block.
+    pub caption: Option<RichBlockCaption>,
+}
+
+/// A block with a general document file (`<tg-document>`).
+///
+/// [The official docs](https://core.telegram.org/bots/api#richblockdocument).
+#[serde_with::skip_serializing_none]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(schemars::JsonSchema))]
+pub struct RichBlockDocument {
+    /// The document.
+    pub document: Document,
     /// Caption of the block.
     pub caption: Option<RichBlockCaption>,
 }

@@ -3,6 +3,19 @@ Note that the list of required changes is not fully exhaustive and it may lack s
 
 ## unreleased
 
+## 0.25 -> 0.26
+
+### teloxide-core & teloxide
+
+- **`EditEphemeralMessageText` request signature, multipart transport, & `Eq`/`Hash`:**
+  - `text` is now optional (`Option<String>`) and `rich_message: Option<InputRichMessage>` was added. `Requester::edit_ephemeral_message_text(chat_id, receiver_user_id, ephemeral_message_id)` and `ErasedRequester::edit_ephemeral_message_text(...)` no longer take `text` positionally; call `.text(...)` or `.rich_message(...)` via `EditEphemeralMessageTextSetters`.
+  - Switched `Bot::EditEphemeralMessageText` from `JsonRequest<...>` to `MultipartRequest<...>` (`ErasedRequester` still returns `ErasedRequest<...>`) and dropped `Eq` and `Hash` from `payloads::EditEphemeralMessageText`.
+- **New `#[non_exhaustive]` / enum variants:**
+  - Added `MessageKind::CommunityChatJoined`, `UpdateKind::StoppedMessageGeneration`, `AllowedUpdate::StoppedMessageGeneration`, `RichTextFormatted::Button`, `RichBlock::{Buttons, ExpandableBlockQuotation, Document}`, and `InputRichBlock::{Buttons, ExpandableBlockQuotation, Document}`. Update exhaustive `match` arms.
+- **New struct fields (`InlineKeyboardMarkup`, `KeyboardMarkup`, `ChatAdministratorRights`, `Administrator`, `UniqueGiftInfo`, `RichBlockTable`, `InputRichBlockTable`):**
+  - Added `force_reply: bool` (`#[serde(default)]`) to `InlineKeyboardMarkup` and `KeyboardMarkup`, `can_send_welcome_messages: bool` (`#[serde(default)]`) to `ChatAdministratorRights` and `Administrator`, `text: Option<String>`, `entities: Option<Vec<MessageEntity>>`, and `is_private: bool` (`#[serde(default)]`) to `UniqueGiftInfo`, and `is_compact: bool` (`#[serde(default)]`) to `RichBlockTable` and `InputRichBlockTable`. Update exhaustive struct literals.
+  - **Expandable block quotations:** `RichBlockExpandableBlockQuotation` and `InputRichBlockExpandableBlockQuotation` use the current `blocks` field layout directly rather than the interim 10.3 `text` field.
+
 ## 0.24 -> 0.25
 
 ### teloxide-core & teloxide

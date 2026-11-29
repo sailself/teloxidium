@@ -1,6 +1,6 @@
 use crate::types::{
     CallbackQuery, Chat, ChatId, ChatJoinRequest, ChatMemberUpdated, MaybeInaccessibleMessage,
-    Message, Update, UpdateKind,
+    Message, MessageGenerationStopped, Update, UpdateKind,
 };
 
 /// Something that may have a chat ID.
@@ -63,6 +63,12 @@ impl GetChatId for ChatMemberUpdated {
 }
 
 impl GetChatId for ChatJoinRequest {
+    fn chat_id(&self) -> Option<ChatId> {
+        Some(self.chat.id)
+    }
+}
+
+impl GetChatId for MessageGenerationStopped {
     fn chat_id(&self) -> Option<ChatId> {
         Some(self.chat.id)
     }
