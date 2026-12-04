@@ -128,12 +128,16 @@ impl Me {
     /// Returns all known usernames of the bot (main username first, followed by
     /// case-insensitively unique entries from [`Self::active_usernames`]).
     pub fn all_usernames(&self) -> impl Iterator<Item = &str> {
-        let primary = self.user.username.as_deref().filter(|u| !u.is_empty());
+        let primary = self
+            .user
+            .username
+            .as_deref()
+            .map(|u| u.trim_start_matches('@'))
+            .filter(|u| !u.is_empty());
         let active = self.active_usernames.as_deref().unwrap_or(&[]);
         let extra = active.iter().enumerate().filter_map(move |(idx, u)| {
             let trimmed = u.trim_start_matches('@');
-            let dup_primary =
-                primary.is_some_and(|p| p.trim_start_matches('@').eq_ignore_ascii_case(trimmed));
+            let dup_primary = primary.is_some_and(|p| p.eq_ignore_ascii_case(trimmed));
             let dup_earlier = active[..idx]
                 .iter()
                 .any(|prev| prev.trim_start_matches('@').eq_ignore_ascii_case(trimmed));
@@ -225,6 +229,48 @@ mod tests {
             without_username.bot_invite_url(),
             Some("https://t.me/botinvite/AltFragBot".parse().unwrap())
         );
+    }
+
+    #[test]
+    fn all_usernames_trims_leading_at_on_primary() {
+        let mut me: BotFullInfo = Me {
+            user: User {
+                id: UserId(42),
+                is_bot: true,
+                first_name: "First".to_owned(),
+                last_name: None,
+                username: Some("@MyBot".to_owned()),
+                language_code: None,
+                is_premium: false,
+                added_to_attachment_menu: false,
+            },
+            active_usernames: Some(vec!["MyBot".to_owned()]),
+            can_join_groups: false,
+            can_read_all_group_messages: false,
+            supports_inline_queries: false,
+            inline_query_placeholder: None,
+            needs_inline_query_location: false,
+            can_connect_to_business: false,
+            has_main_web_app: false,
+            has_topics_enabled: false,
+            allows_users_to_create_topics: false,
+            has_topic_sidebar: false,
+            can_manage_bots: false,
+            supports_guest_queries: false,
+            supports_join_request_queries: false,
+        };
+
+        assert_eq!(me.all_usernames().collect::<Vec<_>>(), vec!["MyBot"]);
+        assert_eq!(me.bot_invite_url(), Some("https://t.me/botinvite/MyBot".parse().unwrap()));
+
+        me.user.username = Some("@".to_owned());
+        me.active_usernames = Some(vec!["AltBot".to_owned()]);
+        assert_eq!(me.all_usernames().collect::<Vec<_>>(), vec!["AltBot"]);
+        assert_eq!(me.bot_invite_url(), Some("https://t.me/botinvite/AltBot".parse().unwrap()));
+
+        me.active_usernames = None;
+        assert!(me.all_usernames().next().is_none());
+        assert_eq!(me.bot_invite_url(), None);
     }
 
     #[test]

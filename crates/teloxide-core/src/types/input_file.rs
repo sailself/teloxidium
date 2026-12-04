@@ -213,18 +213,24 @@ impl Serialize for InputFile {
     }
 }
 
+fn starts_with_ignore_ascii_case(value: &str, prefix: &str) -> bool {
+    value.get(..prefix.len()).is_some_and(|p| p.eq_ignore_ascii_case(prefix))
+}
+
 impl<'de> Deserialize<'de> for InputFile {
     fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
     where
         D: Deserializer<'de>,
     {
         let value = String::deserialize(deserializer)?;
-        if value.starts_with("attach://") {
+        if starts_with_ignore_ascii_case(&value, "attach://") {
             return Err(serde::de::Error::custom(
                 "`attach://` multipart placeholder strings cannot be deserialized as `InputFile`",
             ));
         }
-        if value.starts_with("http://") || value.starts_with("https://") {
+        if starts_with_ignore_ascii_case(&value, "http://")
+            || starts_with_ignore_ascii_case(&value, "https://")
+        {
             if let Ok(url) = url::Url::parse(&value) {
                 return Ok(Self::url(url));
             }
@@ -529,6 +535,18 @@ mod tests {
             serde_json::from_str(r#""https://example.org/image.png""#).unwrap();
         assert_eq!(from_url, InputFile::url("https://example.org/image.png".parse().unwrap()));
 
+        let from_upper_url: InputFile =
+            serde_json::from_str(r#""HTTPS://example.org/a.png""#).unwrap();
+        assert_eq!(from_upper_url, InputFile::url("https://example.org/a.png".parse().unwrap()));
+
+        let from_mixed_http_url: InputFile =
+            serde_json::from_str(r#""Http://example.org/b.png""#).unwrap();
+        assert_eq!(
+            from_mixed_http_url,
+            InputFile::url("http://example.org/b.png".parse().unwrap())
+        );
+
         assert!(serde_json::from_str::<InputFile>(r#""attach://part-1""#).is_err());
+        assert!(serde_json::from_str::<InputFile>(r#""ATTACH://part-1""#).is_err());
     }
 }

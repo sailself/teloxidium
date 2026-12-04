@@ -33,11 +33,11 @@ pub struct TextQuote {
 }
 
 impl TextQuote {
-    /// Projects [`Self::rich_texts`] into plain text, entities, and mentions,
-    /// if present.
+    /// Projects [`Self::rich_texts`] into plain text (with separate quoted
+    /// texts joined by `\n`), entities, and mentions, if present.
     #[must_use]
     pub fn project_rich_texts(&self) -> Option<RichMessageContent> {
-        self.rich_texts.as_deref().map(RichMessage::project_inline)
+        self.rich_texts.as_deref().map(RichMessage::project_rich_texts)
     }
 
     /// Decodes [`Self::rich_texts`] into strongly-typed [`RichText`] values, if
@@ -71,19 +71,26 @@ mod tests {
                 "text": "",
                 "position": 3,
                 "rich_texts": [
-                    "Pay ",
-                    {"type":"bold","text":{"type":"italic","text":"now"}},
-                    " ",
-                    {"type":"custom_emoji","custom_emoji_id":"ce-7","alternative_text":"🚀"},
-                    {"type":"date_time","text":"tomorrow","unix_time":1787600000,"date_time_format":"d"}
+                    [
+                        "Pay ",
+                        {"type":"bold","text":{"type":"italic","text":"now"}},
+                        " ",
+                        {"type":"custom_emoji","custom_emoji_id":"ce-7","alternative_text":"🚀"},
+                        {"type":"date_time","text":"tomorrow","unix_time":1787600000,"date_time_format":"d"}
+                    ],
+                    "Next line"
                 ]
             }"#,
         )
         .unwrap();
         let typed = rich.rich_texts_typed().unwrap().unwrap();
-        assert_eq!(typed.len(), 5);
+        assert_eq!(typed.len(), 2);
+        let RichText::Sequence(first_block) = &typed[0] else {
+            panic!("expected sequence in first quoted rich text");
+        };
+        assert_eq!(first_block.len(), 5);
         assert_eq!(
-            typed[1],
+            first_block[1],
             RichText::Formatted(Box::new(RichTextFormatted::Bold(RichTextBold {
                 text: RichText::Formatted(Box::new(RichTextFormatted::Italic(RichTextItalic {
                     text: RichText::Plain("now".into()),
@@ -91,22 +98,38 @@ mod tests {
             })))
         );
         assert_eq!(
-            typed[3],
+            first_block[3],
             RichText::Formatted(Box::new(RichTextFormatted::CustomEmoji(RichTextCustomEmoji {
                 custom_emoji_id: CustomEmojiId("ce-7".into()),
                 alternative_text: "🚀".into(),
             })))
         );
         assert_eq!(
-            typed[4],
+            first_block[4],
             RichText::Formatted(Box::new(RichTextFormatted::DateTime(RichTextDateTime {
                 text: RichText::Plain("tomorrow".into()),
                 unix_time: DateTime::from_timestamp(1787600000, 0).unwrap(),
                 date_time_format: "d".into(),
             })))
         );
+        assert_eq!(typed[1], RichText::Plain("Next line".into()));
         let projected = rich.project_rich_texts().unwrap();
-        assert_eq!(projected.text, "Pay now 🚀tomorrow");
+        assert_eq!(projected.text, "Pay now 🚀tomorrow\nNext line");
         assert_eq!(from_str::<TextQuote>(&to_string(&rich).unwrap()).unwrap(), rich);
+
+        let multi_block: TextQuote = from_str(
+            r#"{"text":"","position":0,"rich_texts":["First paragraph","Second paragraph"]}"#,
+        )
+        .unwrap();
+        assert_eq!(
+            multi_block.project_rich_texts().unwrap().text,
+            "First paragraph\nSecond paragraph"
+        );
+
+        let inline_and_next: TextQuote = from_str(
+            r#"{"text":"","position":0,"rich_texts":[["Pay ",{"type":"bold","text":"now"}],"Next line"]}"#,
+        )
+        .unwrap();
+        assert_eq!(inline_and_next.project_rich_texts().unwrap().text, "Pay now\nNext line");
     }
 }

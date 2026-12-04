@@ -86,6 +86,7 @@ impl_request_reply_ext! {
     (SendDice, SendDiceSetters),
     (SendInvoice, SendInvoiceSetters),
     (SendPoll, SendPollSetters),
+    (SendChecklist, SendChecklistSetters),
     (SendContact, SendContactSetters),
     (SendGame, SendGameSetters),
     (SendVenue, SendVenueSetters),
@@ -97,6 +98,7 @@ impl_request_reply_ext! {
     (SendSharedWidget, SendSharedWidgetSetters),
     (SendSticker, SendStickerSetters),
     (SendMediaGroup, SendMediaGroupSetters),
+    (SendPaidMedia, SendPaidMediaSetters),
     (SendAnimation, SendAnimationSetters),
     (SendVideoNote, SendVideoNoteSetters),
     (SendVideo, SendVideoSetters),
@@ -204,8 +206,8 @@ mod tests {
         let sugar_link_req = bot.send_message(ChatId(1234), "test").disable_link_preview(true);
 
         assert_eq!(
-            real_link_req.payload_ref().payload_ref().reply_parameters,
-            sugar_link_req.payload_ref().payload_ref().reply_parameters
+            real_link_req.payload_ref().payload_ref().link_preview_options,
+            sugar_link_req.payload_ref().payload_ref().link_preview_options
         )
     }
 
@@ -255,5 +257,43 @@ mod tests {
             .send_shared_widget(chat, crate::types::WidgetId("w-1".into()))
             .reply_to(MessageId(msg));
         assert_eq!(shared_real.deref().reply_parameters, shared_sugar.deref().reply_parameters);
+    }
+
+    #[test]
+    fn test_reply_to_send_checklist_and_paid_media() {
+        let bot = Bot::new("TOKEN");
+        let chat = ChatId(1);
+        let msg = MessageId(42);
+
+        let checklist = InputChecklist {
+            title: "Tasks".into(),
+            parse_mode: None,
+            title_entities: None,
+            tasks: vec![InputChecklistTask {
+                id: ChecklistTaskId(1),
+                text: "Item".into(),
+                parse_mode: None,
+                text_entities: None,
+            }],
+            others_can_add_tasks: false,
+            others_can_mark_tasks_as_done: false,
+        };
+        let bc = BusinessConnectionId("bc-1".into());
+        let checklist_real = bot
+            .send_checklist(bc.clone(), chat, checklist.clone())
+            .reply_parameters(ReplyParameters::new(msg));
+        let checklist_sugar = bot.send_checklist(bc, chat, checklist).reply_to(msg);
+        assert_eq!(
+            checklist_real.deref().reply_parameters,
+            checklist_sugar.deref().reply_parameters
+        );
+
+        let media =
+            [InputPaidMedia::Photo(InputPaidMediaPhoto::new(InputFile::file_id("photo-1".into())))];
+        let paid_real = bot
+            .send_paid_media(chat, 10, media.clone())
+            .reply_parameters(ReplyParameters::new(msg));
+        let paid_sugar = bot.send_paid_media(chat, 10, media).reply_to(msg);
+        assert_eq!(paid_real.deref().reply_parameters, paid_sugar.deref().reply_parameters);
     }
 }

@@ -1,4 +1,4 @@
-use serde::{Deserialize, Deserializer, Serialize};
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use crate::types::{
     Animation, Audio, Document, Location, PhotoSize, RichMessageButton, RichText, Video, Voice,
@@ -46,14 +46,13 @@ pub enum RichBlockTableCellValign {
 /// Cell in a table.
 ///
 /// [The official docs](https://core.telegram.org/bots/api#richblocktablecell).
-#[serde_with::skip_serializing_none]
-#[derive(Clone, Debug, PartialEq, Serialize)]
+#[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(test, derive(schemars::JsonSchema))]
 pub struct RichBlockTableCell {
     /// Text in the cell. If omitted, then the cell is invisible.
     pub text: Option<RichText>,
     /// `true`, if the cell is a header cell.
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    #[cfg_attr(test, schemars(default))]
     pub is_header: bool,
     /// Number of columns the cell spans if bigger than 1.
     pub colspan: Option<u32>,
@@ -63,6 +62,44 @@ pub struct RichBlockTableCell {
     pub align: RichBlockTableCellAlign,
     /// Vertical cell content alignment.
     pub valign: RichBlockTableCellValign,
+}
+
+#[serde_with::skip_serializing_none]
+#[derive(Serialize)]
+struct RichBlockTableCellWire<'a> {
+    text: Option<&'a RichText>,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    is_header: bool,
+    colspan: Option<u32>,
+    rowspan: Option<u32>,
+    align: RichBlockTableCellAlign,
+    valign: RichBlockTableCellValign,
+}
+
+impl Serialize for RichBlockTableCell {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: Serializer,
+    {
+        let align = match self.align {
+            RichBlockTableCellAlign::Unknown if self.is_header => RichBlockTableCellAlign::Center,
+            RichBlockTableCellAlign::Unknown => RichBlockTableCellAlign::Left,
+            align => align,
+        };
+        let valign = match self.valign {
+            RichBlockTableCellValign::Unknown => RichBlockTableCellValign::Middle,
+            valign => valign,
+        };
+        RichBlockTableCellWire {
+            text: self.text.as_ref(),
+            is_header: self.is_header,
+            colspan: self.colspan,
+            rowspan: self.rowspan,
+            align,
+            valign,
+        }
+        .serialize(serializer)
+    }
 }
 
 #[derive(Deserialize)]
@@ -116,6 +153,12 @@ pub enum RichBlockListItemType {
     Unknown,
 }
 
+impl RichBlockListItemType {
+    pub(crate) fn is_none_or_unknown(ty: &Option<Self>) -> bool {
+        matches!(ty, None | Some(Self::Unknown))
+    }
+}
+
 /// An item of a list.
 ///
 /// [The official docs](https://core.telegram.org/bots/api#richblocklistitem).
@@ -136,7 +179,7 @@ pub struct RichBlockListItem {
     /// For ordered lists, the numeric value of the item label.
     pub value: Option<i64>,
     /// For ordered lists, the type of the item label.
-    #[serde(rename = "type")]
+    #[serde(rename = "type", skip_serializing_if = "RichBlockListItemType::is_none_or_unknown")]
     pub list_type: Option<RichBlockListItemType>,
 }
 

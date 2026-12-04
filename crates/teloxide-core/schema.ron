@@ -2452,6 +2452,11 @@ Schema(
                     descr: Doc(md: "Unique identifier of the business connection on behalf of which the message to be edited was sent"),
                 ),
                 Param(
+                    name: "live_period",
+                    ty: Option(RawTy("LivePeriod")),
+                    descr: Doc(md: "New period in seconds during which the location can be updated, starting from the message send date. If 0x7FFFFFFF is specified, then the location can be updated forever. Otherwise, the new value must not exceed the current live_period by more than a day, and the live location expiration date must remain within the next 90 days. If not specified, then live_period remains unchanged"),
+                ),
+                Param(
                     name: "horizontal_accuracy",
                     ty: Option(f64),
                     descr: Doc(md: "The radius of uncertainty for the location, measured in meters; 0-1500"),
@@ -5333,7 +5338,7 @@ Schema(
                 Param(
                     name: "show_caption_above_media",
                     ty: Option(bool),
-                    descr: Doc(md: "Pass True, if the caption must be shown above the message media. Supported only for animation, photo and video messages"),
+                    descr: Doc(md: "Pass True if the caption must be shown above the message media. Supported only for animation, live photo, paid media, photo, video and widget messages"),
                 ),
                 Param(
                     name: "reply_markup",
@@ -5381,7 +5386,11 @@ Schema(
                     ty: Option(ArrayOf(RawTy("MessageEntity"))),
                     descr: Doc(md: "List of special entities that appear in the caption, which can be specified instead of _parse\\_mode_"),
                 ),
-
+                Param(
+                    name: "show_caption_above_media",
+                    ty: Option(bool),
+                    descr: Doc(md: "Pass True if the caption must be shown above the message media. Supported only for animation, live photo, paid media, photo, video and widget messages"),
+                ),
                 Param(
                     name: "reply_markup",
                     ty: Option(RawTy("InlineKeyboardMarkup")),

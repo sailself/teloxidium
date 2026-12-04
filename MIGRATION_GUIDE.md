@@ -3,6 +3,19 @@ Note that the list of required changes is not fully exhaustive and it may lack s
 
 ## unreleased
 
+## 0.28 -> 0.29
+
+### teloxide-core & teloxide
+
+- **`EditMessageCaptionInline` & `EditMessageLiveLocationInline` new fields:**
+  - Added `show_caption_above_media: Option<bool>` to `EditMessageCaptionInline` and `live_period: Option<LivePeriod>` to `EditMessageLiveLocationInline`. Update any exhaustive struct literals.
+- **`CacheMe` & `ClearMeRequest`:**
+  - `ClearMeRequest<R>` is now generic over any `R: Request` (not restricted to `SetMySettings`), and `CacheMe::SetMyName` is now `ClearMeRequest<B::SetMyName>` so successful `set_my_name` calls also invalidate cached `Me`.
+- **`TextQuote::project_rich_texts()`:**
+  - Now joins separate quoted rich-text blocks with `\n` (via `RichMessage::project_rich_texts()`) per Bot API 10.4+'s `TextQuote` contract instead of concatenating them without line breaks. Use `RichMessage::project_inline()` if you explicitly need single-line fragment concatenation.
+- **`BotMessagesExt::edit_widget_data`:**
+  - Added `edit_widget_data` to `BotMessagesExt` (covered by the blanket `impl<R: Requester> BotMessagesExt for R`).
+
 ## 0.27 -> 0.28
 
 ### teloxide-core & teloxide

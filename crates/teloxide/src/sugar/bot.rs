@@ -100,6 +100,13 @@ pub trait BotMessagesExt: Requester {
     /// [`Message`]: crate::types::Message
     fn edit_reply_markup(&self, message: &Message) -> Self::EditMessageReplyMarkup;
 
+    /// This function is the same as [`Bot::edit_message_widget_data`],
+    /// but can take in [`Message`] to edit its widget data.
+    ///
+    /// [`Bot::edit_message_widget_data`]: crate::Bot::edit_message_widget_data
+    /// [`Message`]: crate::types::Message
+    fn edit_widget_data(&self, message: &Message) -> Self::EditMessageWidgetData;
+
     /// This function is the same as [`Bot::stop_poll`],
     /// but can take in [`Message`] to stop the poll in it.
     ///
@@ -126,6 +133,15 @@ pub trait BotMessagesExt: Requester {
     fn iter_star_transactions(&self) -> impl Stream<Item = StarTransaction>;
 }
 
+fn message_business_connection_id(message: &Message) -> Option<&BusinessConnectionId> {
+    match &message.kind {
+        MessageKind::Common(MessageCommon { business_connection_id, .. }) => {
+            business_connection_id.as_ref()
+        }
+        _ => None,
+    }
+}
+
 impl<R> BotMessagesExt for R
 where
     R: Requester,
@@ -143,11 +159,20 @@ where
         latitude: f64,
         longitude: f64,
     ) -> Self::EditMessageLiveLocation {
-        self.edit_message_live_location(message.chat.id, message.id, latitude, longitude)
+        let mut req =
+            self.edit_message_live_location(message.chat.id, message.id, latitude, longitude);
+        if let Some(id) = message_business_connection_id(message) {
+            req = req.business_connection_id(id.clone());
+        }
+        req
     }
 
     fn stop_live_location(&self, message: &Message) -> Self::StopMessageLiveLocation {
-        self.stop_message_live_location(message.chat.id, message.id)
+        let mut req = self.stop_message_live_location(message.chat.id, message.id);
+        if let Some(id) = message_business_connection_id(message) {
+            req = req.business_connection_id(id.clone());
+        }
+        req
     }
 
     fn set_reaction(&self, message: &Message) -> Self::SetMessageReaction {
@@ -167,9 +192,7 @@ where
         T: Into<String>,
     {
         let mut req = self.edit_message_text(message.chat.id, message.id).text(text);
-        if let MessageKind::Common(MessageCommon { business_connection_id: Some(id), .. }) =
-            &message.kind
-        {
+        if let Some(id) = message_business_connection_id(message) {
             req = req.business_connection_id(id.clone());
         }
         req
@@ -182,28 +205,46 @@ where
     ) -> Self::EditMessageText {
         let mut req =
             self.edit_message_text(message.chat.id, message.id).rich_message(rich_message);
-        if let MessageKind::Common(MessageCommon { business_connection_id: Some(id), .. }) =
-            &message.kind
-        {
+        if let Some(id) = message_business_connection_id(message) {
             req = req.business_connection_id(id.clone());
         }
         req
     }
 
     fn edit_caption(&self, message: &Message) -> Self::EditMessageCaption {
-        self.edit_message_caption(message.chat.id, message.id)
+        let mut req = self.edit_message_caption(message.chat.id, message.id);
+        if let Some(id) = message_business_connection_id(message) {
+            req = req.business_connection_id(id.clone());
+        }
+        req
     }
 
     fn edit_media(&self, message: &Message, media: InputMedia) -> Self::EditMessageMedia {
-        self.edit_message_media(message.chat.id, message.id, media)
+        let mut req = self.edit_message_media(message.chat.id, message.id, media);
+        if let Some(id) = message_business_connection_id(message) {
+            req = req.business_connection_id(id.clone());
+        }
+        req
     }
 
     fn edit_reply_markup(&self, message: &Message) -> Self::EditMessageReplyMarkup {
-        self.edit_message_reply_markup(message.chat.id, message.id)
+        let mut req = self.edit_message_reply_markup(message.chat.id, message.id);
+        if let Some(id) = message_business_connection_id(message) {
+            req = req.business_connection_id(id.clone());
+        }
+        req
+    }
+
+    fn edit_widget_data(&self, message: &Message) -> Self::EditMessageWidgetData {
+        self.edit_message_widget_data(message.chat.id, message.id)
     }
 
     fn stop_poll_message(&self, message: &Message) -> Self::StopPoll {
-        self.stop_poll(message.chat.id, message.id)
+        let mut req = self.stop_poll(message.chat.id, message.id);
+        if let Some(id) = message_business_connection_id(message) {
+            req = req.business_connection_id(id.clone());
+        }
+        req
     }
 
     fn delete(&self, message: &Message) -> Self::DeleteMessage {
@@ -286,5 +327,56 @@ mod tests {
         .unwrap();
         assert_eq!(biz_rich_json["business_connection_id"], "bc-1");
         assert_eq!(biz_rich_json["rich_message"]["html"], "<b>new biz</b>");
+    }
+
+    #[test]
+    fn business_connection_forwarding_and_edit_widget_data_sugar() {
+        let bot = Bot::new("TOKEN");
+        let regular_msg: Message = serde_json::from_str(
+            r#"{
+                "message_id": 20,
+                "chat": { "id": 123, "first_name": "Alice", "type": "private" },
+                "date": 1700000000,
+                "text": "regular"
+            }"#,
+        )
+        .unwrap();
+        let biz_msg: Message = serde_json::from_str(
+            r#"{
+                "message_id": 21,
+                "chat": { "id": 123, "first_name": "Alice", "type": "private" },
+                "date": 1700000000,
+                "business_connection_id": "bc-42",
+                "text": "biz"
+            }"#,
+        )
+        .unwrap();
+
+        let expected_bc = Some(BusinessConnectionId("bc-42".into()));
+        let photo = InputMedia::Photo(InputMediaPhoto::new(InputFile::file_id("p-1".into())));
+
+        assert_eq!(bot.edit_caption(&regular_msg).business_connection_id, None);
+        assert_eq!(bot.edit_caption(&biz_msg).business_connection_id, expected_bc);
+
+        assert_eq!(bot.edit_media(&regular_msg, photo.clone()).business_connection_id, None);
+        assert_eq!(bot.edit_media(&biz_msg, photo).business_connection_id, expected_bc);
+
+        assert_eq!(bot.edit_reply_markup(&regular_msg).business_connection_id, None);
+        assert_eq!(bot.edit_reply_markup(&biz_msg).business_connection_id, expected_bc);
+
+        assert_eq!(bot.edit_live_location(&regular_msg, 1.0, 2.0).business_connection_id, None);
+        assert_eq!(bot.edit_live_location(&biz_msg, 1.0, 2.0).business_connection_id, expected_bc);
+
+        assert_eq!(bot.stop_live_location(&regular_msg).business_connection_id, None);
+        assert_eq!(bot.stop_live_location(&biz_msg).business_connection_id, expected_bc);
+
+        assert_eq!(bot.stop_poll_message(&regular_msg).business_connection_id, None);
+        assert_eq!(bot.stop_poll_message(&biz_msg).business_connection_id, expected_bc);
+
+        let widget_req = bot.edit_widget_data(&regular_msg).public_data("pub").chat_data("chat");
+        assert_eq!(widget_req.chat_id, Recipient::Id(ChatId(123)));
+        assert_eq!(widget_req.message_id, MessageId(20));
+        assert_eq!(widget_req.public_data.as_deref(), Some("pub"));
+        assert_eq!(widget_req.chat_data.as_deref(), Some("chat"));
     }
 }

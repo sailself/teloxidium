@@ -6,6 +6,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## unreleased
 
+## 0.29.0 - 2026-12-04
+
+### Added
+
+- Add `BotMessagesExt::edit_widget_data` and forward `business_connection_id` on `edit_caption`, `edit_media`, `edit_reply_markup`, `edit_live_location`, `stop_live_location`, and `stop_poll_message`. [**BC**]
+- Implement `RequestReplyExt` for `SendChecklist` and `SendPaidMedia`.
+
+### Fixed
+
+- Hardening & Bot API 10.1–10.5 alignment across `teloxide-core` and `teloxide`:
+  - Join quoted rich-message blocks with `\n` in `TextQuote::project_rich_texts()` (via new `RichMessage::project_rich_texts()`), avoid duplicating Bot API 10.5 `expandable_blockquote` `text`+`blocks`, and skip invisible/spanned cells in `RichMessage::project()` tables while keeping visible empty cells.
+  - Prevent invalid wire serialization for `RichBlockListItemType::Unknown`, `RichBlockTableCellAlign::Unknown`, and `RichBlockTableCellValign::Unknown`.
+  - Add `show_caption_above_media` to `EditMessageCaptionInline` and `live_period` to `EditMessageLiveLocationInline`. [**BC**]
+  - Guard `CacheMe` against concurrent `get_me()` / invalidation races using an epoch counter and generalize `ClearMeRequest` to invalidate cached `Me` on `set_my_name` as well as `set_my_settings`. [**BC**]
+  - Trim leading `@` on primary `Me::all_usernames()`, include `guard_bot` in `ChatFullInfo::mentioned_users()`, return `None` from `Message::{url, comment_url, url_in_thread}` on ephemeral messages, tolerate malformed sibling `photo` in `MediaLivePhoto`, and check URI schemes ASCII case-insensitively in `InputFile::deserialize`.
+  - Guard `DefaultParseMode` on `SendPoll`, `EditMessageCaption`, `EditMessageCaptionInline`, `EditEphemeralMessageCaption`, `SendLivePhoto`, `SendChecklist`, and `EditMessageChecklist`, and guard `Bot::execute_multipart` / `execute_multipart_ref` with `stacker::maybe_grow`.
+  - Replace the `"\0"` sentinel in `filter_command` / `filter_mention_command` with `"@"` and avoid redundant parses on non-commands (preserving manual `BotCommands` impl compatibility); bypass per-chat distribution queuing for `ChatJoinRequest` guard-bot queries (`query_id.is_some()`) and `GuestMessage`.
+  - Optimize hot-path deserialization by moving `MediaKind::Text` right after `MediaKind::RichMessage` and streaming `ExternalReplyInfo` headers / `MediaLivePhoto`.
+
 ## 0.28.0 - 2026-11-29
 
 ### Added

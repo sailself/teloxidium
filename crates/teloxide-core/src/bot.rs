@@ -267,7 +267,8 @@ impl Bot {
         let api_url = Arc::clone(&self.api_url);
 
         let timeout_hint = payload.timeout_hint();
-        let params = serde_multipart::to_form(payload);
+        let params =
+            stacker::maybe_grow(256 * 1024, 1024 * 1024, || serde_multipart::to_form(payload));
 
         // async move to capture client&token&api_url&params
         async move {
@@ -297,7 +298,8 @@ impl Bot {
         let api_url = self.api_url.clone();
 
         let timeout_hint = payload.timeout_hint();
-        let params = serde_multipart::to_form_ref(payload);
+        let params =
+            stacker::maybe_grow(256 * 1024, 1024 * 1024, || serde_multipart::to_form_ref(payload));
 
         // async move to capture client&token&api_url&params
         async move {

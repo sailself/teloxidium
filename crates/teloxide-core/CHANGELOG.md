@@ -7,6 +7,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## unreleased
 
+## 0.25.0 - 2026-12-04
+
+### Added
+
+- Add `RichMessage::project_rich_texts()` for multi-block `TextQuote::rich_texts` projection
+- Add `show_caption_above_media` to `EditMessageCaptionInline` and `live_period` to `EditMessageLiveLocationInline` [**BC**]
+
+### Changed
+
+- Generalize `ClearMeRequest<R>` over any `R: Request` and wire `CacheMe::set_my_name` through it to invalidate cached `Me` on success [**BC**]
+
+### Fixed
+
+- Update `TextQuote::project_rich_texts()` to separate quoted rich blocks with `\n` per Bot API 10.4+, avoid duplicating Bot API 10.5 `expandable_blockquote` `text`+`blocks`, and skip invisible/spanned cells in `RichMessage::project()` tables while keeping visible empty cells
+- Omit `RichBlockListItemType::Unknown` and serialize valid default alignments for `RichBlockTableCellAlign::Unknown` / `RichBlockTableCellValign::Unknown` instead of invalid wire literals
+- Guard `CacheMe` with a generation epoch so an in-flight `get_me()` cannot overwrite a concurrent invalidation from `set_my_settings()` or `set_my_name()`
+- Trim leading `@` on primary `Me::user.username` in `Me::all_usernames()`, include `guard_bot` in `ChatFullInfo::mentioned_users()`, and return `None` from `Message::{url, comment_url, url_in_thread}` for ephemeral messages
+- Make `MediaLivePhoto::deserialize` tolerate malformed sibling `photo` without failing the message and avoid unnecessary allocations when `live_photo.photo` is already present
+- Guard `DefaultParseMode` on `SendPoll`, `EditMessageCaption`, `EditMessageCaptionInline`, `EditEphemeralMessageCaption`, `SendLivePhoto`, `SendChecklist`, and `EditMessageChecklist` against omitted/empty text and explicit entities
+- Use ASCII case-insensitive scheme checks in `InputFile::deserialize` and wrap `Bot::execute_multipart` / `execute_multipart_ref` in `stacker::maybe_grow`
+- Move `MediaKind::Text` immediately after `MediaKind::RichMessage` and refactor `ExternalReplyInfo::deserialize` to stream header fields directly without full-object `Value` buffering while keeping key-order-independent precedence
+
 ## 0.24.0 - 2026-11-29
 
 ### Added

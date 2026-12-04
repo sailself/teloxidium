@@ -24,7 +24,7 @@ pub struct InputRichBlockListItem {
     /// For ordered lists, the numeric value of the item label.
     pub value: Option<i32>,
     /// For ordered lists, the type of the item label.
-    #[serde(rename = "type")]
+    #[serde(rename = "type", skip_serializing_if = "RichBlockListItemType::is_none_or_unknown")]
     pub list_type: Option<RichBlockListItemType>,
 }
 
@@ -466,8 +466,11 @@ pub struct InputRichBlockMap {
 macro_rules! tagged_input_media_serde {
     ($mod_name:ident, $ty:ty, $tag:literal) => {
         mod $mod_name {
-            use super::*;
+            use std::borrow::Cow;
+
             use serde::{Deserialize, Deserializer, Serialize, Serializer};
+
+            use super::*;
 
             #[derive(Serialize)]
             struct TaggedRef<'a> {
@@ -478,9 +481,9 @@ macro_rules! tagged_input_media_serde {
             }
 
             #[derive(Deserialize)]
-            struct TaggedOwned {
-                #[serde(rename = "type")]
-                kind: String,
+            struct TaggedOwned<'a> {
+                #[serde(rename = "type", borrow)]
+                kind: Cow<'a, str>,
                 #[serde(flatten)]
                 inner: $ty,
             }
