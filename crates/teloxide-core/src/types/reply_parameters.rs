@@ -5,7 +5,6 @@ use crate::types::{
 };
 
 /// Describes reply parameters for the message that is being sent.
-#[serde_with::skip_serializing_none]
 #[derive(Default, Clone, Debug, Eq, Hash, PartialEq, Deserialize)]
 #[cfg_attr(test, derive(schemars::JsonSchema))]
 pub struct ReplyParameters {

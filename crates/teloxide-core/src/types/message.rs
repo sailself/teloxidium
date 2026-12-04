@@ -957,6 +957,7 @@ pub struct MessagePassportData {
 #[serde(untagged)]
 pub enum MediaKind {
     // Note:
+    // - `RichMessage` must be in front of `Text` (mixed payloads keep rich content)
     // - `Venue` must be in front of `Location`
     // - `Animation` must be in front of `Document`
     // - `LivePhoto` must be in front of `Photo`
@@ -966,6 +967,7 @@ pub enum MediaKind {
     //
     // See <https://github.com/teloxide/teloxide/issues/481>
     RichMessage(MediaRichMessage),
+    Text(MediaText),
     Animation(MediaAnimation),
     Audio(MediaAudio),
     Contact(MediaContact),
@@ -980,7 +982,6 @@ pub enum MediaKind {
     Checklist(MediaChecklist),
     Sticker(MediaSticker),
     Story(MediaStory),
-    Text(MediaText),
     Video(MediaVideo),
     VideoNote(MediaVideoNote),
     Voice(MediaVoice),
@@ -1142,37 +1143,166 @@ pub struct MediaLivePhoto {
     pub media_group_id: Option<MediaGroupId>,
 }
 
-#[derive(Deserialize)]
-struct MediaLivePhotoRaw {
-    live_photo: LivePhoto,
-    caption: Option<String>,
-    #[serde(default)]
-    caption_entities: Vec<MessageEntity>,
-    #[serde(default)]
-    show_caption_above_media: bool,
-    #[serde(default)]
-    has_media_spoiler: bool,
-    media_group_id: Option<MediaGroupId>,
-    photo: Option<Vec<PhotoSize>>,
-}
-
 impl<'de> Deserialize<'de> for MediaLivePhoto {
     fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
     where
         D: serde::Deserializer<'de>,
     {
-        let mut raw = MediaLivePhotoRaw::deserialize(deserializer)?;
-        if raw.live_photo.photo.is_none() {
-            raw.live_photo.photo = raw.photo;
+        enum Field {
+            LivePhoto,
+            Caption,
+            CaptionEntities,
+            ShowCaptionAboveMedia,
+            HasMediaSpoiler,
+            MediaGroupId,
+            Photo,
+            Ignore,
         }
-        Ok(Self {
-            live_photo: raw.live_photo,
-            caption: raw.caption,
-            caption_entities: raw.caption_entities,
-            show_caption_above_media: raw.show_caption_above_media,
-            has_media_spoiler: raw.has_media_spoiler,
-            media_group_id: raw.media_group_id,
-        })
+
+        impl<'de> Deserialize<'de> for Field {
+            fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+            where
+                D: serde::Deserializer<'de>,
+            {
+                struct FieldVisitor;
+
+                impl serde::de::Visitor<'_> for FieldVisitor {
+                    type Value = Field;
+
+                    fn expecting(
+                        &self,
+                        formatter: &mut std::fmt::Formatter<'_>,
+                    ) -> std::fmt::Result {
+                        formatter.write_str("field identifier")
+                    }
+
+                    fn visit_str<E>(self, value: &str) -> Result<Field, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        Ok(match value {
+                            "live_photo" => Field::LivePhoto,
+                            "caption" => Field::Caption,
+                            "caption_entities" => Field::CaptionEntities,
+                            "show_caption_above_media" => Field::ShowCaptionAboveMedia,
+                            "has_media_spoiler" => Field::HasMediaSpoiler,
+                            "media_group_id" => Field::MediaGroupId,
+                            "photo" => Field::Photo,
+                            _ => Field::Ignore,
+                        })
+                    }
+
+                    fn visit_bytes<E>(self, value: &[u8]) -> Result<Field, E>
+                    where
+                        E: serde::de::Error,
+                    {
+                        match std::str::from_utf8(value) {
+                            Ok(s) => self.visit_str(s),
+                            Err(_) => Ok(Field::Ignore),
+                        }
+                    }
+                }
+
+                deserializer.deserialize_identifier(FieldVisitor)
+            }
+        }
+
+        struct MediaLivePhotoVisitor;
+
+        impl<'de> serde::de::Visitor<'de> for MediaLivePhotoVisitor {
+            type Value = MediaLivePhoto;
+
+            fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                formatter.write_str("struct MediaLivePhoto")
+            }
+
+            fn visit_map<A>(self, mut map: A) -> Result<Self::Value, A::Error>
+            where
+                A: serde::de::MapAccess<'de>,
+            {
+                let mut live_photo: Option<LivePhoto> = None;
+                let mut caption: Option<String> = None;
+                let mut caption_entities: Option<Vec<MessageEntity>> = None;
+                let mut show_caption_above_media: Option<bool> = None;
+                let mut has_media_spoiler: Option<bool> = None;
+                let mut media_group_id: Option<MediaGroupId> = None;
+                let mut fallback_photo: Option<serde_json::Value> = None;
+
+                while let Some(field) = map.next_key::<Field>()? {
+                    match field {
+                        Field::LivePhoto => {
+                            if live_photo.is_some() {
+                                return Err(serde::de::Error::duplicate_field("live_photo"));
+                            }
+                            live_photo = Some(map.next_value()?);
+                        }
+                        Field::Caption => {
+                            if caption.is_some() {
+                                return Err(serde::de::Error::duplicate_field("caption"));
+                            }
+                            caption = map.next_value()?;
+                        }
+                        Field::CaptionEntities => {
+                            if caption_entities.is_some() {
+                                return Err(serde::de::Error::duplicate_field("caption_entities"));
+                            }
+                            caption_entities = Some(map.next_value()?);
+                        }
+                        Field::ShowCaptionAboveMedia => {
+                            if show_caption_above_media.is_some() {
+                                return Err(serde::de::Error::duplicate_field(
+                                    "show_caption_above_media",
+                                ));
+                            }
+                            show_caption_above_media = Some(map.next_value()?);
+                        }
+                        Field::HasMediaSpoiler => {
+                            if has_media_spoiler.is_some() {
+                                return Err(serde::de::Error::duplicate_field("has_media_spoiler"));
+                            }
+                            has_media_spoiler = Some(map.next_value()?);
+                        }
+                        Field::MediaGroupId => {
+                            if media_group_id.is_some() {
+                                return Err(serde::de::Error::duplicate_field("media_group_id"));
+                            }
+                            media_group_id = map.next_value()?;
+                        }
+                        Field::Photo => {
+                            if live_photo.as_ref().is_some_and(|lp| lp.photo.is_some()) {
+                                let _ = map.next_value::<serde::de::IgnoredAny>()?;
+                            } else {
+                                fallback_photo = map.next_value()?;
+                            }
+                        }
+                        Field::Ignore => {
+                            let _ = map.next_value::<serde::de::IgnoredAny>()?;
+                        }
+                    }
+                }
+
+                let mut live_photo =
+                    live_photo.ok_or_else(|| serde::de::Error::missing_field("live_photo"))?;
+                if live_photo.photo.is_none() {
+                    if let Some(val) = fallback_photo {
+                        if let Ok(photos) = serde_json::from_value::<Vec<PhotoSize>>(val) {
+                            live_photo.photo = Some(photos);
+                        }
+                    }
+                }
+
+                Ok(MediaLivePhoto {
+                    live_photo,
+                    caption,
+                    caption_entities: caption_entities.unwrap_or_default(),
+                    show_caption_above_media: show_caption_above_media.unwrap_or_default(),
+                    has_media_spoiler: has_media_spoiler.unwrap_or_default(),
+                    media_group_id,
+                })
+            }
+        }
+
+        deserializer.deserialize_map(MediaLivePhotoVisitor)
     }
 }
 
@@ -2073,8 +2203,9 @@ mod getters {
         /// animation.
         ///
         /// Getter for [`MediaPhoto::has_media_spoiler`],
-        /// [`MediaVideo::has_media_spoiler`] and
-        /// [`MediaAnimation::has_media_spoiler`].
+        /// [`MediaVideo::has_media_spoiler`],
+        /// [`MediaAnimation::has_media_spoiler`], and
+        /// [`MediaLivePhoto::has_media_spoiler`].
         #[must_use]
         pub fn has_media_spoiler(&self) -> bool {
             self.common()
@@ -2994,10 +3125,13 @@ impl Message {
     /// Note that for private groups the link will only be accessible for group
     /// members.
     ///
-    /// Returns `None` for private chats (i.e.: DMs) and private groups (not
-    /// supergroups).
+    /// Returns `None` for private chats (i.e.: DMs), private groups (not
+    /// supergroups), and ephemeral messages.
     #[must_use]
     pub fn url(&self) -> Option<Url> {
+        if self.ephemeral_message_id.is_some() {
+            return None;
+        }
         Self::url_of(self.chat.id, self.chat.username(), self.id)
     }
 
@@ -3061,10 +3195,13 @@ impl Message {
     /// Note that for private channels the link will only be accessible for
     /// channel members.
     ///
-    /// Returns `None` for private chats (i.e.: DMs) and private groups (not
-    /// supergroups).
+    /// Returns `None` for private chats (i.e.: DMs), private groups (not
+    /// supergroups), and ephemeral messages.
     #[must_use]
     pub fn comment_url(&self, comment_id: MessageId) -> Option<Url> {
+        if self.ephemeral_message_id.is_some() {
+            return None;
+        }
         Self::comment_url_of(self.chat.id, self.chat.username(), self.id, comment_id)
     }
 
@@ -3104,10 +3241,13 @@ impl Message {
     /// Note that for private groups the link will only be accessible for group
     /// members.
     ///
-    /// Returns `None` for private chats (i.e.: DMs) and private groups (not
-    /// supergroups).
+    /// Returns `None` for private chats (i.e.: DMs), private groups (not
+    /// supergroups), and ephemeral messages.
     #[must_use]
     pub fn url_in_thread(&self, thread_starter_msg_id: MessageId) -> Option<Url> {
+        if self.ephemeral_message_id.is_some() {
+            return None;
+        }
         Self::url_in_thread_of(self.chat.id, self.chat.username(), thread_starter_msg_id, self.id)
     }
 
@@ -5105,5 +5245,121 @@ mod tests {
         .unwrap();
         assert_eq!(group_topic_msg.bot_topic_url("MyExampleBot"), None);
         assert_eq!(Message::bot_topic_url_of("MyExampleBot", ThreadId(MessageId(0))), None);
+    }
+
+    #[test]
+    fn ephemeral_message_urls_return_none() {
+        let ephemeral_msg: Message = from_str(
+            r#"{
+                "message_id": 0,
+                "ephemeral_message_id": 77,
+                "chat": {
+                    "id": -1001234567890,
+                    "title": "Supergroup",
+                    "username": "example_supergroup",
+                    "type": "supergroup"
+                },
+                "date": 1787600005,
+                "text": "Ephemeral menu"
+            }"#,
+        )
+        .unwrap();
+        assert!(ephemeral_msg.ephemeral_message_id.is_some());
+        assert_eq!(ephemeral_msg.url(), None);
+        assert_eq!(ephemeral_msg.comment_url(MessageId(10)), None);
+        assert_eq!(ephemeral_msg.url_in_thread(MessageId(1)), None);
+    }
+
+    #[test]
+    fn live_photo_tolerates_malformed_sibling_photo_and_out_of_order_fallback() {
+        let malformed_after_live_photo: Message = from_str(
+            r#"{
+                "message_id": 6010,
+                "chat": { "id": 100, "first_name": "Alice", "type": "private" },
+                "date": 1787600010,
+                "live_photo": {
+                    "file_id": "lp-mal-1",
+                    "file_unique_id": "lp-mal-u-1",
+                    "width": 800,
+                    "height": 600,
+                    "duration": 2
+                },
+                "photo": "unexpected-legacy-shape"
+            }"#,
+        )
+        .unwrap();
+        let lp = malformed_after_live_photo
+            .live_photo()
+            .expect("malformed sibling photo must not collapse live_photo to Empty");
+        assert_eq!(lp.file_id, FileId("lp-mal-1".to_owned()));
+        assert!(lp.photo.is_none());
+
+        let malformed_with_nested_photo: Message = from_str(
+            r#"{
+                "message_id": 6011,
+                "chat": { "id": 100, "first_name": "Alice", "type": "private" },
+                "date": 1787600011,
+                "live_photo": {
+                    "photo": [
+                        { "file_id": "lp-nested-1", "file_unique_id": "lp-nested-u-1", "width": 800, "height": 600 }
+                    ],
+                    "file_id": "lp-mal-2",
+                    "file_unique_id": "lp-mal-u-2",
+                    "width": 800,
+                    "height": 600,
+                    "duration": 2
+                },
+                "photo": { "broken": true }
+            }"#,
+        )
+        .unwrap();
+        let lp_nested = malformed_with_nested_photo.live_photo().unwrap();
+        assert_eq!(lp_nested.file_id, FileId("lp-mal-2".to_owned()));
+        assert_eq!(
+            lp_nested.photo.as_deref().map(|p| &p[0].file.id),
+            Some(&FileId("lp-nested-1".to_owned()))
+        );
+
+        let photo_before_live_photo: Message = from_str(
+            r#"{
+                "message_id": 6012,
+                "chat": { "id": 100, "first_name": "Alice", "type": "private" },
+                "date": 1787600012,
+                "photo": [
+                    { "file_id": "lp-pre-1", "file_unique_id": "lp-pre-u-1", "width": 800, "height": 600 }
+                ],
+                "live_photo": {
+                    "file_id": "lp-ord-1",
+                    "file_unique_id": "lp-ord-u-1",
+                    "width": 800,
+                    "height": 600,
+                    "duration": 2
+                }
+            }"#,
+        )
+        .unwrap();
+        let lp_pre = photo_before_live_photo.live_photo().unwrap();
+        assert_eq!(lp_pre.file_id, FileId("lp-ord-1".to_owned()));
+        assert_eq!(
+            photo_before_live_photo.photo().map(|p| &p[0].file.id),
+            Some(&FileId("lp-pre-1".to_owned()))
+        );
+    }
+
+    #[test]
+    fn mixed_text_and_rich_message_preserves_rich_message() {
+        let msg: Message = from_str(
+            r#"{
+                "message_id": 6020,
+                "chat": { "id": 100, "first_name": "Alice", "type": "private" },
+                "date": 1787600020,
+                "text": "",
+                "rich_message": {
+                    "blocks": [{ "type": "paragraph", "text": "Rich wins" }]
+                }
+            }"#,
+        )
+        .unwrap();
+        assert_eq!(msg.rich_message().unwrap().project().text, "Rich wins");
     }
 }

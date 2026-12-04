@@ -114,11 +114,17 @@ where
 {
     dptree::filter_map(move |message: Message, me: Me| {
         let text_or_caption = message.text().or_else(|| message.caption())?;
-        // Only fall back to an empty bot name when the command token has no `@mention`.
-        // Note: `"\0"` cannot appear in any Telegram `@username` (nor match `/cmd@`).
-        me.all_usernames()
-            .find_map(|bot_name| C::parse(text_or_caption, bot_name).ok())
-            .or_else(|| C::parse(text_or_caption, "\0").ok())
+        // Only try `me.all_usernames()` when the leading command token contains
+        // `@`. Otherwise parse once with the unmatchable sentinel `"@"`, which
+        // keeps both non-commands and bare commands single-pass while also
+        // supporting manual `BotCommands` impls that do not return `WrongBotName`.
+        let has_mention =
+            text_or_caption.split_whitespace().next().is_some_and(|token| token.contains('@'));
+        if has_mention {
+            me.all_usernames().find_map(|bot_name| C::parse(text_or_caption, bot_name).ok())
+        } else {
+            C::parse(text_or_caption, "@").ok()
+        }
     })
 }
 
@@ -142,8 +148,14 @@ where
 {
     dptree::filter_map(move |message: Message, me: Me| {
         let text_or_caption = message.text().or_else(|| message.caption())?;
-        // Reject unmentioned commands (`/cmd`), then check any known bot username.
-        if C::parse(text_or_caption, "\0").is_ok() {
+        // A mentioned command must contain `@` in its leading token; skip bare
+        // commands and non-commands without calling `C::parse`.
+        if !text_or_caption.split_whitespace().next().is_some_and(|token| token.contains('@')) {
+            return None;
+        }
+        // Reject custom `BotCommands` impls that ignore the bot username even
+        // when given an unmatchable sentinel `"@"`.
+        if C::parse(text_or_caption, "@").is_ok() {
             return None;
         }
         me.all_usernames().find_map(|bot_name| C::parse(text_or_caption, bot_name).ok())
@@ -351,10 +363,119 @@ mod tests {
         assert!(cmd_handler.dispatch(deps![bare.clone(), me.clone()]).await.is_break());
         assert!(mention_handler.dispatch(deps![bare, me.clone()]).await.is_continue());
 
-        for malformed in ["/test@", "/test@@OtherBot"] {
+        for malformed in ["/test@", "/test@@OtherBot", "/test@\0"] {
             let update = make_update(malformed.to_owned());
             assert!(cmd_handler.dispatch(deps![update.clone(), me.clone()]).await.is_continue());
             assert!(mention_handler.dispatch(deps![update, me.clone()]).await.is_continue());
         }
+    }
+
+    #[tokio::test]
+    async fn test_command_filters_reject_nul_mention_and_parse_once_for_non_commands() {
+        use std::sync::atomic::{AtomicUsize, Ordering};
+
+        use crate::utils::command::{CommandDescriptions, ParseError};
+        use teloxide_core::types::BotCommand;
+
+        static PARSE_CALLS: AtomicUsize = AtomicUsize::new(0);
+
+        #[derive(Clone)]
+        struct CountingCmd(#[allow(dead_code)] Cmd);
+
+        impl BotCommands for CountingCmd {
+            fn parse(s: &str, bot_username: &str) -> Result<Self, ParseError> {
+                PARSE_CALLS.fetch_add(1, Ordering::SeqCst);
+                Cmd::parse(s, bot_username).map(Self)
+            }
+
+            fn descriptions() -> CommandDescriptions<'static> {
+                Cmd::descriptions()
+            }
+
+            fn bot_commands() -> Vec<BotCommand> {
+                Cmd::bot_commands()
+            }
+        }
+
+        let cmd_handler = dptree::entry()
+            .branch(Update::filter_message().filter_command::<CountingCmd>().endpoint(|| async {}));
+        let mention_handler = dptree::entry().branch(
+            Update::filter_message().filter_mention_command::<CountingCmd>().endpoint(|| async {}),
+        );
+
+        let mut me = make_me();
+        me.active_usernames = Some(vec!["AltBotOne".to_owned(), "AltBotTwo".to_owned()]);
+
+        // `"/test@\0"` must be rejected by both filters even when usernames are set.
+        let nul_mention = make_update("/test@\0".to_owned());
+        assert!(cmd_handler.dispatch(deps![nul_mention.clone(), me.clone()]).await.is_continue());
+        assert!(mention_handler.dispatch(deps![nul_mention, me.clone()]).await.is_continue());
+
+        // Non-command messages must run `C::parse` only once, regardless of username
+        // count.
+        let plain_text = make_update("hello world".to_owned());
+        PARSE_CALLS.store(0, Ordering::SeqCst);
+        assert!(cmd_handler.dispatch(deps![plain_text.clone(), me.clone()]).await.is_continue());
+        assert_eq!(PARSE_CALLS.load(Ordering::SeqCst), 1);
+
+        PARSE_CALLS.store(0, Ordering::SeqCst);
+        assert!(mention_handler.dispatch(deps![plain_text, me.clone()]).await.is_continue());
+        assert_eq!(PARSE_CALLS.load(Ordering::SeqCst), 0);
+
+        // Bare commands also resolve in a single `C::parse` pass (and zero in
+        // `filter_mention_command`).
+        let bare_cmd = make_update("/test".to_owned());
+        PARSE_CALLS.store(0, Ordering::SeqCst);
+        assert!(cmd_handler.dispatch(deps![bare_cmd.clone(), me.clone()]).await.is_break());
+        assert_eq!(PARSE_CALLS.load(Ordering::SeqCst), 1);
+
+        PARSE_CALLS.store(0, Ordering::SeqCst);
+        assert!(mention_handler.dispatch(deps![bare_cmd, me.clone()]).await.is_continue());
+        assert_eq!(PARSE_CALLS.load(Ordering::SeqCst), 0);
+
+        // Manual `BotCommands` impls using `parse_command` (mapping `None` to
+        // `UnknownCommand` rather than `WrongBotName`) must still match mentions.
+        #[derive(Clone)]
+        struct ManualCmd;
+
+        impl BotCommands for ManualCmd {
+            fn parse(s: &str, bot_username: &str) -> Result<Self, ParseError> {
+                match crate::utils::command::parse_command(s, bot_username) {
+                    Some(("start", _)) => Ok(Self),
+                    _ => Err(ParseError::UnknownCommand(s.to_owned())),
+                }
+            }
+
+            fn descriptions() -> CommandDescriptions<'static> {
+                Cmd::descriptions()
+            }
+
+            fn bot_commands() -> Vec<BotCommand> {
+                Cmd::bot_commands()
+            }
+        }
+
+        let manual_cmd_handler = dptree::entry()
+            .branch(Update::filter_message().filter_command::<ManualCmd>().endpoint(|| async {}));
+        let manual_mention_handler = dptree::entry().branch(
+            Update::filter_message().filter_mention_command::<ManualCmd>().endpoint(|| async {}),
+        );
+
+        let mentioned_start = make_update("/start@AltBotOne".to_owned());
+        assert!(manual_cmd_handler
+            .dispatch(deps![mentioned_start.clone(), me.clone()])
+            .await
+            .is_break());
+        assert!(manual_mention_handler
+            .dispatch(deps![mentioned_start, me.clone()])
+            .await
+            .is_break());
+
+        let bare_start = make_update("/start".to_owned());
+        assert!(manual_cmd_handler
+            .dispatch(deps![bare_start.clone(), me.clone()])
+            .await
+            .is_break());
+        assert!(manual_mention_handler.dispatch(deps![bare_start, me]).await.is_continue());
     }
 }

@@ -1460,5 +1460,135 @@ fn test_rust_objects() {{
             rust_media_variants.get("InputMediaVoiceNote").map(String::as_str),
             Some("voice_note")
         );
+
+        // Assert every tagged union variant's serde `type` literal matches the
+        // official Bot API tag string (preventing silent tag regressions).
+        let expected_rich_block_tags: &[(&str, &str)] = &[
+            ("RichBlockParagraph", "paragraph"),
+            ("RichBlockSectionHeading", "heading"),
+            ("RichBlockPreformatted", "pre"),
+            ("RichBlockFooter", "footer"),
+            ("RichBlockDivider", "divider"),
+            ("RichBlockMathematicalExpression", "mathematical_expression"),
+            ("RichBlockAnchor", "anchor"),
+            ("RichBlockList", "list"),
+            ("RichBlockBlockQuotation", "blockquote"),
+            ("RichBlockExpandableBlockQuotation", "expandable_blockquote"),
+            ("RichBlockPullQuotation", "pullquote"),
+            ("RichBlockCollage", "collage"),
+            ("RichBlockSlideshow", "slideshow"),
+            ("RichBlockTable", "table"),
+            ("RichBlockDetails", "details"),
+            ("RichBlockMap", "map"),
+            ("RichBlockButtons", "buttons"),
+            ("RichBlockAnimation", "animation"),
+            ("RichBlockAudio", "audio"),
+            ("RichBlockDocument", "document"),
+            ("RichBlockPhoto", "photo"),
+            ("RichBlockVideo", "video"),
+            ("RichBlockVoiceNote", "voice_note"),
+            ("RichBlockThinking", "thinking"),
+        ];
+        assert_eq!(expected_rich_block_tags.len(), rust_block_variants.len());
+        for (name, tag) in expected_rich_block_tags {
+            assert_eq!(
+                rust_block_variants.get(*name).map(String::as_str),
+                Some(*tag),
+                "RichBlock variant {name} tag mismatch"
+            );
+            let input_name = format!("Input{name}");
+            assert_eq!(
+                rust_input_block_variants.get(&input_name).map(String::as_str),
+                Some(*tag),
+                "InputRichBlock variant {input_name} tag mismatch"
+            );
+        }
+
+        let expected_rich_text_tags: &[(&str, &str)] = &[
+            ("RichTextBold", "bold"),
+            ("RichTextItalic", "italic"),
+            ("RichTextUnderline", "underline"),
+            ("RichTextStrikethrough", "strikethrough"),
+            ("RichTextSpoiler", "spoiler"),
+            ("RichTextDateTime", "date_time"),
+            ("RichTextTextMention", "text_mention"),
+            ("RichTextSubscript", "subscript"),
+            ("RichTextSuperscript", "superscript"),
+            ("RichTextMarked", "marked"),
+            ("RichTextCode", "code"),
+            ("RichTextCustomEmoji", "custom_emoji"),
+            ("RichTextMathematicalExpression", "mathematical_expression"),
+            ("RichTextUrl", "url"),
+            ("RichTextEmailAddress", "email_address"),
+            ("RichTextPhoneNumber", "phone_number"),
+            ("RichTextBankCardNumber", "bank_card_number"),
+            ("RichTextTonAddress", "ton_address"),
+            ("RichTextMention", "mention"),
+            ("RichTextHashtag", "hashtag"),
+            ("RichTextCashtag", "cashtag"),
+            ("RichTextBotCommand", "bot_command"),
+            ("RichTextButton", "button"),
+            ("RichTextAnchor", "anchor"),
+            ("RichTextAnchorLink", "anchor_link"),
+            ("RichTextReference", "reference"),
+            ("RichTextReferenceLink", "reference_link"),
+        ];
+        assert_eq!(expected_rich_text_tags.len(), rust_text_variants.len());
+        for (name, tag) in expected_rich_text_tags {
+            assert_eq!(
+                rust_text_variants.get(*name).map(String::as_str),
+                Some(*tag),
+                "RichTextFormatted variant {name} tag mismatch"
+            );
+        }
+
+        let expected_media_tags: &[(&str, &str)] = &[
+            ("InputMediaAnimation", "animation"),
+            ("InputMediaAudio", "audio"),
+            ("InputMediaDocument", "document"),
+            ("InputMediaPhoto", "photo"),
+            ("InputMediaVideo", "video"),
+            ("InputMediaVoiceNote", "voice_note"),
+        ];
+        assert_eq!(expected_media_tags.len(), rust_media_variants.len());
+        for (name, tag) in expected_media_tags {
+            assert_eq!(
+                rust_media_variants.get(*name).map(String::as_str),
+                Some(*tag),
+                "InputRichMessageMediaKind variant {name} tag mismatch"
+            );
+        }
+
+        // Explicitly check non-tag `type` fields skipped by global
+        // IgnoreFieldName("type")
+        let check_has_type_field = |schema: Value, struct_name: &str, required: bool| {
+            let props = schema["properties"]
+                .as_object()
+                .unwrap_or_else(|| panic!("{struct_name} missing properties: {schema}"));
+            assert!(props.contains_key("type"), "{struct_name} missing `type` property");
+            let is_req =
+                schema["required"].as_array().is_some_and(|arr| arr.iter().any(|v| v == "type"));
+            assert_eq!(is_req, required, "{struct_name}.type required mismatch");
+        };
+        check_has_type_field(
+            serde_json::to_value(schema_for!(crate::types::WidgetQuery)).unwrap(),
+            "WidgetQuery",
+            true,
+        );
+        check_has_type_field(
+            serde_json::to_value(schema_for!(crate::types::SharedWidgetQuery)).unwrap(),
+            "SharedWidgetQuery",
+            true,
+        );
+        check_has_type_field(
+            serde_json::to_value(schema_for!(crate::types::RichBlockListItem)).unwrap(),
+            "RichBlockListItem",
+            false,
+        );
+        check_has_type_field(
+            serde_json::to_value(schema_for!(crate::types::InputRichBlockListItem)).unwrap(),
+            "InputRichBlockListItem",
+            false,
+        );
     }
 }

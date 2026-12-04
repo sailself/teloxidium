@@ -51,11 +51,36 @@ impl RichMessage {
         projection.content
     }
 
-    /// Extracts readable text, link and user entities, and mentions from an
-    /// inline sequence of rich text fragments (such as
-    /// [`TextQuote::rich_texts`]).
+    /// Extracts readable text, link and user entities, and mentions from a
+    /// list of rich text values (such as [`TextQuote::rich_texts`]), joining
+    /// separate quoted texts with line feeds (`\n`).
+    ///
+    /// Inline formatting within a single quoted text is represented as a
+    /// nested JSON array ([`RichText::Sequence`]).
     ///
     /// [`TextQuote::rich_texts`]: crate::types::TextQuote::rich_texts
+    #[must_use]
+    pub fn project_rich_texts(texts: &[Value]) -> RichMessageContent {
+        let mut projection = Projection::default();
+        for (idx, text) in texts.iter().enumerate() {
+            if idx > 0 {
+                projection.push_text("\n");
+            }
+            projection.inline(text);
+        }
+        projection.content
+    }
+
+    /// Extracts readable text, link and user entities, and mentions from inline
+    /// rich text fragments of a single line, without inserting line breaks
+    /// between elements.
+    ///
+    /// For a list of separate rich text blocks (such as
+    /// [`TextQuote::rich_texts`]), use [`Self::project_rich_texts`] or
+    /// [`TextQuote::project_rich_texts`].
+    ///
+    /// [`TextQuote::rich_texts`]: crate::types::TextQuote::rich_texts
+    /// [`TextQuote::project_rich_texts`]: crate::types::TextQuote::project_rich_texts
     #[must_use]
     pub fn project_inline(fragments: &[Value]) -> RichMessageContent {
         let mut projection = Projection::default();
@@ -140,13 +165,21 @@ impl Projection {
                 "table" => {
                     self.line(&block["caption"]);
                     for row in items(&block["cells"]) {
-                        for (index, cell) in items(row).iter().enumerate() {
-                            if index > 0 {
+                        let mut row_has_cell = false;
+                        for cell in items(row) {
+                            let cell_text = &cell["text"];
+                            if cell_text.is_null() {
+                                continue;
+                            }
+                            if row_has_cell {
                                 self.push_text(" | ");
                             }
-                            self.inline(&cell["text"]);
+                            self.inline(cell_text);
+                            row_has_cell = true;
                         }
-                        self.line_break();
+                        if row_has_cell {
+                            self.line_break();
+                        }
                     }
                 }
                 "buttons" => {
@@ -156,11 +189,17 @@ impl Projection {
                     }
                 }
                 kind => {
-                    self.line(&block["text"]);
+                    let nested_blocks = items(&block["blocks"]);
+                    // Bot API 10.5 emits both `blocks` and legacy `text` for
+                    // single-paragraph `expandable_blockquote`; prefer `blocks`
+                    // when non-empty to avoid duplicating the quote text.
+                    if kind != "expandable_blockquote" || nested_blocks.is_empty() {
+                        self.line(&block["text"]);
+                    }
                     self.line(&block["expression"]);
                     self.line(&block["summary"]);
                     self.collect_media(block, kind);
-                    self.blocks(items(&block["blocks"]));
+                    self.blocks(nested_blocks);
                     self.line(&block["caption"]["text"]);
                     self.line(&block["caption"]["credit"]);
                     self.line(&block["credit"]);
@@ -358,7 +397,7 @@ mod tests {
 
     #[test]
     fn external_reply_without_media_keeps_the_message_and_rich_quote() {
-        let rich_texts = json!(["Quoted ", {"type": "bold", "text": "rich text"}]);
+        let rich_texts = json!([["Quoted ", {"type": "bold", "text": "rich text"}]]);
         let mut raw = json!({"update_id": 1, "message": {
             "message_id": 2, "date": 1700000000, "chat": {"id": 42, "type": "private"},
             "text": "/q", "quote": {"text": "", "position": 0, "rich_texts": rich_texts},
@@ -829,5 +868,111 @@ mod tests {
             document: InputMediaDocument::new(crate::types::InputFile::file_id("doc-1".into())),
             caption: None,
         };
+    }
+
+    #[test]
+    fn rich_quote_projection_joins_blocks_and_preserves_inline_sequences() {
+        let multi_block = [json!("First paragraph"), json!("Second paragraph")];
+        assert_eq!(
+            RichMessage::project_rich_texts(&multi_block).text,
+            "First paragraph\nSecond paragraph"
+        );
+
+        let with_trailing_newline = [json!("A\n"), json!("B")];
+        assert_eq!(RichMessage::project_rich_texts(&with_trailing_newline).text, "A\n\nB");
+
+        let inline_and_next =
+            [json!(["Pay ", {"type": "bold", "text": "now"}]), json!("Next line")];
+        assert_eq!(RichMessage::project_rich_texts(&inline_and_next).text, "Pay now\nNext line");
+
+        let inline_only = [json!("Pay "), json!({"type": "bold", "text": "now"})];
+        assert_eq!(RichMessage::project_inline(&inline_only).text, "Pay now");
+
+        // Bot API 10.5 emits both legacy `text` and `blocks` for single-paragraph
+        // `expandable_blockquote`; projection must not duplicate the quote.
+        let expandable_10_5: RichMessage = serde_json::from_value(json!({"blocks": [{
+            "type": "expandable_blockquote",
+            "text": "Quote",
+            "blocks": [{"type": "paragraph", "text": "Quote"}]
+        }]}))
+        .unwrap();
+        assert_eq!(expandable_10_5.project().text, "Quote");
+
+        // Legacy 10.3/10.4 `expandable_blockquote` with only `text` still projects.
+        let expandable_legacy: RichMessage = serde_json::from_value(json!({"blocks": [{
+            "type": "expandable_blockquote",
+            "text": "Legacy quote"
+        }]}))
+        .unwrap();
+        assert_eq!(expandable_legacy.project().text, "Legacy quote");
+    }
+
+    #[test]
+    fn table_projection_skips_invisible_spanned_cells() {
+        let rich: RichMessage = serde_json::from_value(json!({"blocks": [{
+            "type": "table",
+            "cells": [
+                [{"text": "Merged", "colspan": 2}, {}],
+                [{"text": "Tall", "rowspan": 3}, {"text": "R1C2"}],
+                [{}, {"text": "R2C2"}],
+                [{}, {}],
+                [{"text": "A"}, {"text": ""}, {"text": "C"}],
+                [{"text": "Left"}, {"text": "Right"}]
+            ]
+        }]}))
+        .unwrap();
+        assert_eq!(rich.project().text, "Merged\nTall | R1C2\nR2C2\nA |  | C\nLeft | Right");
+    }
+
+    #[test]
+    fn unknown_list_type_and_table_cell_alignment_serialize_safely() {
+        let body_cell: RichBlockTableCell = serde_json::from_value(json!({
+            "text": "Cell",
+            "align": "justify",
+            "valign": "baseline"
+        }))
+        .unwrap();
+        assert_eq!(body_cell.align, RichBlockTableCellAlign::Unknown);
+        assert_eq!(body_cell.valign, RichBlockTableCellValign::Unknown);
+        assert_eq!(
+            serde_json::to_value(&body_cell).unwrap(),
+            json!({"text": "Cell", "align": "left", "valign": "middle"})
+        );
+
+        let header_cell: RichBlockTableCell = serde_json::from_value(json!({
+            "text": "Header",
+            "is_header": true,
+            "align": "justify",
+            "valign": "baseline"
+        }))
+        .unwrap();
+        assert_eq!(header_cell.align, RichBlockTableCellAlign::Unknown);
+        assert_eq!(header_cell.valign, RichBlockTableCellValign::Unknown);
+        assert_eq!(
+            serde_json::to_value(&header_cell).unwrap(),
+            json!({"text": "Header", "is_header": true, "align": "center", "valign": "middle"})
+        );
+
+        let list_item: RichBlockListItem = serde_json::from_value(json!({
+            "label": "1.",
+            "blocks": [{"type": "paragraph", "text": "Item"}],
+            "type": "future_marker"
+        }))
+        .unwrap();
+        assert_eq!(list_item.list_type, Some(RichBlockListItemType::Unknown));
+        let list_item_json = serde_json::to_value(&list_item).unwrap();
+        assert!(list_item_json.get("type").is_none());
+
+        let input_list_item: InputRichBlockListItem = serde_json::from_value(json!({
+            "blocks": [{"type": "paragraph", "text": "Item"}],
+            "value": 42,
+            "type": "future_marker"
+        }))
+        .unwrap();
+        assert_eq!(input_list_item.value, Some(42));
+        assert_eq!(input_list_item.list_type, Some(RichBlockListItemType::Unknown));
+        let input_list_item_json = serde_json::to_value(&input_list_item).unwrap();
+        assert!(input_list_item_json.get("type").is_none());
+        assert_eq!(input_list_item_json["value"], 42);
     }
 }

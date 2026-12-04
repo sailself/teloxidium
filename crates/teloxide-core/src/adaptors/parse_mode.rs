@@ -430,8 +430,6 @@ impl_visit_parse_modes! {
     SendDocument => [parse_mode],
     SendAnimation => [parse_mode],
     SendVoice => [parse_mode],
-    EditMessageCaption => [parse_mode],
-    EditMessageCaptionInline => [parse_mode],
     SendPaidMedia => [parse_mode],
     GiftPremiumSubscription => [text_parse_mode],
     SendGift => [text_parse_mode],
@@ -445,7 +443,8 @@ impl_visit_parse_modes! {
 
 impl VisitParseModes for SendLivePhoto {
     fn visit_parse_modes(&mut self, mut visitor: impl FnMut(&mut Option<ParseMode>)) {
-        if self.caption_entities.is_none() {
+        if self.caption.as_deref().is_some_and(|c| !c.is_empty()) && self.caption_entities.is_none()
+        {
             visitor(&mut self.parse_mode);
         }
     }
@@ -453,10 +452,14 @@ impl VisitParseModes for SendLivePhoto {
 
 impl VisitParseModes for SendPoll {
     fn visit_parse_modes(&mut self, mut visitor: impl FnMut(&mut Option<ParseMode>)) {
-        if self.explanation_entities.is_none() {
+        if self.explanation.as_deref().is_some_and(|e| !e.is_empty())
+            && self.explanation_entities.is_none()
+        {
             visitor(&mut self.explanation_parse_mode);
         }
-        if self.description_entities.is_none() {
+        if self.description.as_deref().is_some_and(|d| !d.is_empty())
+            && self.description_entities.is_none()
+        {
             visitor(&mut self.description_parse_mode);
         }
     }
@@ -479,6 +482,24 @@ impl VisitParseModes for EditMessageText {
 impl VisitParseModes for EditMessageTextInline {
     fn visit_parse_modes(&mut self, mut visitor: impl FnMut(&mut Option<ParseMode>)) {
         if self.rich_message.is_none() && self.entities.is_none() {
+            visitor(&mut self.parse_mode);
+        }
+    }
+}
+
+impl VisitParseModes for EditMessageCaption {
+    fn visit_parse_modes(&mut self, mut visitor: impl FnMut(&mut Option<ParseMode>)) {
+        if self.caption.as_deref().is_some_and(|c| !c.is_empty()) && self.caption_entities.is_none()
+        {
+            visitor(&mut self.parse_mode);
+        }
+    }
+}
+
+impl VisitParseModes for EditMessageCaptionInline {
+    fn visit_parse_modes(&mut self, mut visitor: impl FnMut(&mut Option<ParseMode>)) {
+        if self.caption.as_deref().is_some_and(|c| !c.is_empty()) && self.caption_entities.is_none()
+        {
             visitor(&mut self.parse_mode);
         }
     }
@@ -545,7 +566,8 @@ impl VisitParseModes for EditEphemeralMessageText {
 
 impl VisitParseModes for EditEphemeralMessageCaption {
     fn visit_parse_modes(&mut self, mut visitor: impl FnMut(&mut Option<ParseMode>)) {
-        if self.caption_entities.is_none() {
+        if self.caption.as_deref().is_some_and(|c| !c.is_empty()) && self.caption_entities.is_none()
+        {
             visitor(&mut self.parse_mode);
         }
     }
@@ -559,13 +581,25 @@ impl VisitParseModes for EditEphemeralMessageMedia {
 
 impl VisitParseModes for EditMessageChecklist {
     fn visit_parse_modes(&mut self, mut visitor: impl FnMut(&mut Option<ParseMode>)) {
-        visitor(&mut self.checklist.parse_mode);
+        visit_parse_modes_in_input_checklist(&mut self.checklist, &mut visitor);
     }
 }
 
 impl VisitParseModes for SendChecklist {
     fn visit_parse_modes(&mut self, mut visitor: impl FnMut(&mut Option<ParseMode>)) {
-        visitor(&mut self.checklist.parse_mode);
+        visit_parse_modes_in_input_checklist(&mut self.checklist, &mut visitor);
+    }
+}
+
+fn visit_parse_modes_in_input_checklist(
+    checklist: &mut InputChecklist,
+    visitor: &mut impl FnMut(&mut Option<ParseMode>),
+) {
+    // Only inject default parse_mode on the checklist title (preserving
+    // existing pass-through behavior for plain-text task descriptions so
+    // unescaped MarkdownV2 punctuation in tasks does not regress).
+    if !checklist.title.is_empty() && checklist.title_entities.is_none() {
+        visitor(&mut checklist.parse_mode);
     }
 }
 
@@ -826,6 +860,19 @@ mod tests {
             .visit_parse_modes(|mode| _ = mode.get_or_insert(bot.parse_mode()));
         assert_eq!(cap_entities_req.payload_ref().parse_mode, None);
 
+        let mut cap_omitted_req = bot.edit_ephemeral_message_caption(ChatId(42), receiver, eph_id);
+        cap_omitted_req
+            .payload_mut()
+            .visit_parse_modes(|mode| _ = mode.get_or_insert(bot.parse_mode()));
+        assert_eq!(cap_omitted_req.payload_ref().parse_mode, None);
+
+        let mut cap_empty_req =
+            bot.edit_ephemeral_message_caption(ChatId(42), receiver, eph_id).caption("");
+        cap_empty_req
+            .payload_mut()
+            .visit_parse_modes(|mode| _ = mode.get_or_insert(bot.parse_mode()));
+        assert_eq!(cap_empty_req.payload_ref().parse_mode, None);
+
         let mut media_req = bot.edit_ephemeral_message_media(
             ChatId(42),
             receiver,
@@ -879,6 +926,23 @@ mod tests {
             .visit_parse_modes(|mode| _ = mode.get_or_insert(bot.parse_mode()));
         assert_eq!(with_entities.payload_ref().explanation_parse_mode, None);
         assert_eq!(with_entities.payload_ref().description_parse_mode, None);
+
+        let mut omitted = bot.send_poll(
+            ChatId(42),
+            "Pick",
+            [InputPollOption::new("A"), InputPollOption::new("B")],
+        );
+        omitted.payload_mut().visit_parse_modes(|mode| _ = mode.get_or_insert(bot.parse_mode()));
+        assert_eq!(omitted.payload_ref().explanation_parse_mode, None);
+        assert_eq!(omitted.payload_ref().description_parse_mode, None);
+
+        let mut empty = bot
+            .send_poll(ChatId(42), "Pick", [InputPollOption::new("A"), InputPollOption::new("B")])
+            .explanation("")
+            .description("");
+        empty.payload_mut().visit_parse_modes(|mode| _ = mode.get_or_insert(bot.parse_mode()));
+        assert_eq!(empty.payload_ref().explanation_parse_mode, None);
+        assert_eq!(empty.payload_ref().description_parse_mode, None);
     }
 
     fn spawn_capture_server(
@@ -1266,11 +1330,33 @@ mod tests {
 
         let bot = DefaultParseMode::new(Bot::new("test-token"), ParseMode::Html);
 
-        let mut lp_req = bot.send_live_photo(
+        let mut lp_without_caption = bot.send_live_photo(
             ChatId(42),
             InputFile::file_id("lp".into()),
             InputFile::file_id("p".into()),
         );
+        lp_without_caption
+            .payload_mut()
+            .visit_parse_modes(|m| _ = m.get_or_insert(bot.parse_mode()));
+        assert_eq!(lp_without_caption.payload_ref().parse_mode, None);
+
+        let mut lp_empty_caption = bot
+            .send_live_photo(
+                ChatId(42),
+                InputFile::file_id("lp".into()),
+                InputFile::file_id("p".into()),
+            )
+            .caption("");
+        lp_empty_caption.payload_mut().visit_parse_modes(|m| _ = m.get_or_insert(bot.parse_mode()));
+        assert_eq!(lp_empty_caption.payload_ref().parse_mode, None);
+
+        let mut lp_req = bot
+            .send_live_photo(
+                ChatId(42),
+                InputFile::file_id("lp".into()),
+                InputFile::file_id("p".into()),
+            )
+            .caption("<b>Live</b>");
         lp_req.payload_mut().visit_parse_modes(|m| _ = m.get_or_insert(bot.parse_mode()));
         assert_eq!(lp_req.payload_ref().parse_mode, Some(ParseMode::Html));
 
@@ -1493,5 +1579,134 @@ mod tests {
             },
             other => panic!("unexpected result: {other:?}"),
         }
+    }
+
+    #[test]
+    fn checklist_parse_modes_guard_title_and_tasks() {
+        let bot = DefaultParseMode::new(Bot::new("test-token"), ParseMode::Html);
+        let bc = BusinessConnectionId("bc-1".into());
+
+        let checklist = InputChecklist {
+            title: "<b>Groceries</b>".into(),
+            parse_mode: None,
+            title_entities: None,
+            tasks: vec![
+                InputChecklistTask {
+                    id: ChecklistTaskId(1),
+                    text: "<i>Milk</i>".into(),
+                    parse_mode: None,
+                    text_entities: None,
+                },
+                InputChecklistTask {
+                    id: ChecklistTaskId(2),
+                    text: "2 < 3".into(),
+                    parse_mode: None,
+                    text_entities: Some(vec![MessageEntity::bold(0, 5)]),
+                },
+                InputChecklistTask {
+                    id: ChecklistTaskId(3),
+                    text: "".into(),
+                    parse_mode: None,
+                    text_entities: None,
+                },
+                InputChecklistTask {
+                    id: ChecklistTaskId(4),
+                    text: "*Eggs*".into(),
+                    parse_mode: Some(ParseMode::MarkdownV2),
+                    text_entities: None,
+                },
+            ],
+            others_can_add_tasks: false,
+            others_can_mark_tasks_as_done: false,
+        };
+
+        let mut send_req = bot.send_checklist(bc.clone(), ChatId(42), checklist);
+        send_req.payload_mut().visit_parse_modes(|m| _ = m.get_or_insert(bot.parse_mode()));
+        let sent = &send_req.payload_ref().checklist;
+        assert_eq!(sent.parse_mode, Some(ParseMode::Html));
+        assert_eq!(sent.tasks[0].parse_mode, None);
+        assert_eq!(sent.tasks[1].parse_mode, None);
+        assert_eq!(sent.tasks[2].parse_mode, None);
+        assert_eq!(sent.tasks[3].parse_mode, Some(ParseMode::MarkdownV2));
+
+        let entities_title_checklist = InputChecklist {
+            title: "Raw <title>".into(),
+            parse_mode: None,
+            title_entities: Some(vec![MessageEntity::bold(0, 3)]),
+            tasks: vec![InputChecklistTask {
+                id: ChecklistTaskId(1),
+                text: "Done!".into(),
+                parse_mode: None,
+                text_entities: None,
+            }],
+            others_can_add_tasks: false,
+            others_can_mark_tasks_as_done: false,
+        };
+        let mut edit_req = bot.edit_message_checklist(
+            bc.clone(),
+            ChatId(42),
+            MessageId(7),
+            entities_title_checklist,
+        );
+        edit_req.payload_mut().visit_parse_modes(|m| _ = m.get_or_insert(bot.parse_mode()));
+        let edited = &edit_req.payload_ref().checklist;
+        assert_eq!(edited.parse_mode, None);
+        assert_eq!(edited.tasks[0].parse_mode, None);
+
+        let empty_title_checklist = InputChecklist {
+            title: String::new(),
+            parse_mode: None,
+            title_entities: None,
+            tasks: vec![],
+            others_can_add_tasks: false,
+            others_can_mark_tasks_as_done: false,
+        };
+        let mut empty_edit =
+            bot.edit_message_checklist(bc, ChatId(42), MessageId(8), empty_title_checklist);
+        empty_edit.payload_mut().visit_parse_modes(|m| _ = m.get_or_insert(bot.parse_mode()));
+        assert_eq!(empty_edit.payload_ref().checklist.parse_mode, None);
+    }
+
+    #[test]
+    fn edit_message_caption_and_inline_guard_entities_and_empty_caption() {
+        use crate::payloads::{EditMessageCaptionInlineSetters, EditMessageCaptionSetters};
+
+        let bot = DefaultParseMode::new(Bot::new("test-token"), ParseMode::MarkdownV2);
+
+        let mut cap_with_entities = bot
+            .edit_message_caption(ChatId(42), MessageId(1))
+            .caption("Done!")
+            .caption_entities([MessageEntity::bold(0, 4)]);
+        cap_with_entities
+            .payload_mut()
+            .visit_parse_modes(|m| _ = m.get_or_insert(bot.parse_mode()));
+        assert_eq!(cap_with_entities.payload_ref().parse_mode, None);
+
+        let mut cap_without_text = bot.edit_message_caption(ChatId(42), MessageId(1));
+        cap_without_text.payload_mut().visit_parse_modes(|m| _ = m.get_or_insert(bot.parse_mode()));
+        assert_eq!(cap_without_text.payload_ref().parse_mode, None);
+
+        let mut cap_with_text = bot.edit_message_caption(ChatId(42), MessageId(1)).caption("*ok*");
+        cap_with_text.payload_mut().visit_parse_modes(|m| _ = m.get_or_insert(bot.parse_mode()));
+        assert_eq!(cap_with_text.payload_ref().parse_mode, Some(ParseMode::MarkdownV2));
+
+        let mut inline_with_entities = bot
+            .edit_message_caption_inline("inl-1")
+            .caption("Done!")
+            .caption_entities([MessageEntity::bold(0, 4)]);
+        inline_with_entities
+            .payload_mut()
+            .visit_parse_modes(|m| _ = m.get_or_insert(bot.parse_mode()));
+        assert_eq!(inline_with_entities.payload_ref().parse_mode, None);
+
+        let mut inline_without_text = bot.edit_message_caption_inline("inl-1");
+        inline_without_text
+            .payload_mut()
+            .visit_parse_modes(|m| _ = m.get_or_insert(bot.parse_mode()));
+        assert_eq!(inline_without_text.payload_ref().parse_mode, None);
+
+        let mut inline_with_text = bot.edit_message_caption_inline("inl-1").caption("*ok*");
+        inline_with_text.payload_mut().visit_parse_modes(|m| _ = m.get_or_insert(bot.parse_mode()));
+        assert_eq!(inline_with_text.payload_ref().parse_mode, Some(ParseMode::MarkdownV2));
     }
 }

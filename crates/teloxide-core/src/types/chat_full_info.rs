@@ -668,6 +668,7 @@ impl ChatFullInfo {
     /// Note that this function can return duplicate users.
     pub fn mentioned_users(&self) -> impl Iterator<Item = &User> {
         crate::util::flatten(self.pinned_message.as_ref().map(|m| m.mentioned_users()))
+            .chain(self.guard_bot.as_ref())
     }
 }
 
@@ -1089,6 +1090,34 @@ mod tests {
         assert_eq!(chat.guard_bot.as_ref().map(|u| u.id.0), Some(9001));
         let roundtrip: ChatFullInfo = from_str(&to_string(&chat).unwrap()).unwrap();
         assert_eq!(chat, roundtrip);
+    }
+
+    #[test]
+    fn guard_bot_mentioned_users() {
+        let json = r#"{
+            "id": -100999,
+            "type": "supergroup",
+            "title": "Guarded Room",
+            "accent_color_id": 1,
+            "max_reaction_count": 5,
+            "guard_bot": {
+                "id": 9001,
+                "is_bot": true,
+                "first_name": "Guard",
+                "username": "GuardBot"
+            },
+            "accepted_gift_types": {
+                "unlimited_gifts": false,
+                "limited_gifts": false,
+                "unique_gifts": false,
+                "premium_subscription": false,
+                "gifts_from_channels": false
+            }
+        }"#;
+
+        let chat: ChatFullInfo = from_str(json).unwrap();
+        let mentioned: Vec<_> = chat.mentioned_users().map(|u| u.id.0).collect();
+        assert_eq!(mentioned, vec![9001]);
     }
 
     #[test]

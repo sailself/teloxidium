@@ -154,7 +154,6 @@ pub struct InputRichMessage {
     pub skip_entity_detection: Option<bool>,
 }
 
-#[serde_with::skip_serializing_none]
 #[derive(Deserialize)]
 struct InputRichMessageRawOwned {
     blocks: Option<Vec<InputRichBlock>>,
