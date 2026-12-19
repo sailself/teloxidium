@@ -197,10 +197,12 @@ pub fn axum_no_setup(
                 tx.send(Ok(update)).expect("Cannot send an incoming update from the webhook")
             }
             Err(error) => {
+                // Serde errors can include values from the request body.
                 log::error!(
-                    "Cannot parse an update.\nError: {error:?}\nValue: {input}\n\
-                     Please inspect the update or report this at \
-                     https://github.com/sailself/teloxidium/issues."
+                    "Cannot parse webhook update ({:?} at line {}, column {})",
+                    error.classify(),
+                    error.line(),
+                    error.column()
                 );
             }
         };
@@ -229,6 +231,27 @@ pub fn axum_no_setup(
     );
 
     (listener, stop_flag, app)
+}
+
+#[tokio::test]
+async fn malformed_webhook_omits_request_contents() {
+    use axum::{body::Body, http::Request};
+    use tower::ServiceExt;
+
+    let options =
+        Options::new("127.0.0.1:0".parse().unwrap(), "https://example.org/".parse().unwrap());
+    let (_listener, _stop, app) = axum_no_setup(options);
+    let request =
+        Request::post("/").body(Body::from(r#"{"update_id":"private-sentinel"}"#)).unwrap();
+    let logs = crate::test_logs::capture(async {
+        assert_eq!(app.oneshot(request).await.unwrap().status(), StatusCode::OK);
+    })
+    .await;
+    assert!(logs.iter().all(|(_, message)| !message.contains("private-sentinel")));
+    assert!(logs.iter().any(|(level, message)| {
+        *level == log::Level::Error
+            && message.starts_with("Cannot parse webhook update (Data at line 1, column ")
+    }));
 }
 
 type UpdateSender = mpsc::UnboundedSender<Result<Update, std::convert::Infallible>>;

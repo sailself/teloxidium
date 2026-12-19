@@ -363,8 +363,7 @@ where
                         "Got response from `{}` request: Ok(\"<redacted>\")",
                         R::Payload::NAME
                     ),
-                    // `RequestError::InvalidJson` embeds the raw response body, so redact errors
-                    // too.
+                    // A requester's error type may include the sensitive response body.
                     Err(_) => log::trace!(
                         "Got response from `{}` request: Err(\"<redacted>\")",
                         R::Payload::NAME

@@ -54,7 +54,9 @@ where
 {
     /// Specifies a handler that will be called for an unhandled update.
     ///
-    /// By default, it is a mere [`log::warn`].
+    /// By default, the dispatcher logs a warning with only the update ID.
+    /// A custom handler receives the full decoded update. Updates that fail
+    /// to decode are logged by ID and skipped before this handler runs.
     #[must_use]
     pub fn default_handler<H, Fut>(self, handler: H) -> Self
     where
@@ -324,7 +326,7 @@ where
             dependencies: DependencyMap::new(),
             handler: Arc::new(handler),
             default_handler: Arc::new(|upd| {
-                log::warn!("Unhandled update: {upd:?}");
+                log::warn!("Unhandled update {}", upd.id.0);
                 Box::pin(async {})
             }),
             error_handler: LoggingErrorHandler::new(),
@@ -479,12 +481,8 @@ where
     {
         match update {
             Ok(upd) => {
-                if let UpdateKind::Error(err) = upd.kind {
-                    log::error!(
-                        "Cannot parse an update.\nError: {err:?}\n\
-                            Please inspect the update or report this at \
-                            https://github.com/sailself/teloxidium/issues.",
-                    );
+                if let UpdateKind::Error(_) = upd.kind {
+                    log::error!("Cannot parse update {}", upd.id.0);
                     return;
                 }
 
@@ -698,9 +696,112 @@ fn either<L, R>(x: future::Either<L, R>) -> Either<L, R> {
 mod tests {
     use std::convert::Infallible;
 
-    use teloxide_core::Bot;
+    use log::Level;
+    use teloxide_core::{Bot, RequestError};
 
     use super::*;
+    use crate::update_listeners::AsUpdateStream;
+
+    fn unsupported_update() -> serde_json::Value {
+        serde_json::json!({"update_id": 41, "unknown": {"nested": "private-sentinel"}})
+    }
+
+    fn assert_raw_update(update: &Update) {
+        assert_eq!(update.kind, UpdateKind::Error(unsupported_update()));
+    }
+
+    #[tokio::test]
+    async fn default_logs_omit_update_contents() {
+        use crate::{
+            stop::mk_stop_token,
+            update_listeners::{Polling, StatefulListener},
+        };
+        use axum::{routing::post, Json, Router};
+        use serde_json::{json, Value};
+
+        async fn get_updates(Json(params): Json<Value>) -> Json<Value> {
+            if params["offset"] == 43 {
+                // Invalid batch, delivered to the listener's LoggingErrorHandler.
+                return Json(json!({"ok": true, "result": [{"update_id": "private-sentinel"}]}));
+            }
+            Json(json!({"ok": true, "result": [unsupported_update(), {
+                "update_id": 42,
+                "message": {
+                    "message_id": 1, "date": 1787500000, "text": "private-sentinel",
+                    "chat": {"id": 7, "type": "private", "first_name": "Ada"}
+                }
+            }]}))
+        }
+
+        let socket = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("http://{}/", socket.local_addr().unwrap()).parse().unwrap();
+        let app = Router::new().route("/bottest/GetUpdates", post(get_updates));
+        let server = tokio::spawn(async move { axum::serve(socket, app).await.unwrap() });
+        let client = reqwest::Client::builder().no_proxy().build().unwrap();
+        let bot = Bot::with_client("test", client).set_api_url(url);
+        let logs = crate::test_logs::capture(async {
+            let mut polling = Polling::builder(bot.clone()).build();
+            let items = tokio::time::timeout(
+                std::time::Duration::from_secs(10),
+                polling.as_stream().take(3).collect::<Vec<_>>(),
+            )
+            .await
+            .expect("expected two updates followed by a malformed batch");
+            assert_raw_update(items[0].as_ref().unwrap());
+            assert!(matches!(items[2], Err(RequestError::InvalidJson { .. })));
+
+            type Batch = Vec<Result<Update, RequestError>>;
+            let listener = StatefulListener::new(
+                items,
+                |items: &mut Batch| futures::stream::iter(std::mem::take(items)),
+                |_: &mut Batch| mk_stop_token().0,
+            );
+            Dispatcher::<_, Infallible, _>::builder(bot, dptree::entry())
+                .build()
+                .start_listening(listener, LoggingErrorHandler::new(), None)
+                .await;
+        })
+        .await;
+        server.abort();
+
+        assert!(logs.iter().all(|(_, message)| !message.contains("private-sentinel")));
+        assert!(logs.contains(&(Level::Error, "Cannot parse update 41".to_owned())));
+        assert!(logs.contains(&(Level::Warn, "Unhandled update 42".to_owned())));
+        assert!(logs.iter().any(|(level, message)| {
+            *level == Level::Error && message.starts_with("Error: InvalidJson(Data at line ")
+        }));
+    }
+
+    #[cfg(feature = "webhooks-axum")]
+    #[tokio::test]
+    async fn unsupported_webhook_preserves_raw_update_without_logging_it() {
+        use crate::update_listeners::webhooks::{axum_no_setup, Options};
+        use axum::{
+            body::Body,
+            http::{Request, StatusCode},
+        };
+        use tower::ServiceExt;
+
+        let options =
+            Options::new("127.0.0.1:0".parse().unwrap(), "https://example.org/".parse().unwrap());
+        let (mut listener, _stop, app) = axum_no_setup(options);
+        let request =
+            Request::post("/").body(Body::from(unsupported_update().to_string())).unwrap();
+        let logs = crate::test_logs::capture(async {
+            assert_eq!(app.oneshot(request).await.unwrap().status(), StatusCode::OK);
+            let stream = listener.as_stream();
+            tokio::pin!(stream);
+            let update = stream.next().await.unwrap();
+            assert_raw_update(update.as_ref().unwrap());
+            Dispatcher::<_, Infallible, _>::builder(Bot::new("test"), dptree::entry())
+                .build()
+                .process_update(update, &LoggingErrorHandler::new())
+                .await;
+        })
+        .await;
+        assert!(logs.iter().all(|(_, message)| !message.contains("private-sentinel")));
+        assert!(logs.contains(&(Level::Error, "Cannot parse update 41".to_owned())));
+    }
 
     #[tokio::test]
     async fn test_tokio_spawn() {

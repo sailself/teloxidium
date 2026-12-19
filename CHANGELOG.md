@@ -6,6 +6,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## unreleased
 
+### Fixed
+
+- Log only the update ID for undecodable and unhandled updates in the default dispatcher. Omit request and response contents from malformed webhook and polling diagnostics (#29).
+
 ## 0.29.0 - 2026-12-04
 
 ### Added

@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## unreleased
 
+### Fixed
+
+- Omit the response body and parser message from `RequestError::InvalidJson` debug and display output. `Error::source()` now returns `None` for this variant. Match the original `raw` and `source` fields for explicit inspection (#29).
+
 ## 0.25.0 - 2026-12-04
 
 ### Added
