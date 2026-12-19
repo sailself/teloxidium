@@ -147,6 +147,9 @@ pub mod sugar;
 pub mod update_listeners;
 pub mod utils;
 
+#[cfg(test)]
+mod test_logs;
+
 #[doc(inline)]
 pub use teloxide_core::*;
 

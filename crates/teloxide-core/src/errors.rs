@@ -7,44 +7,60 @@ use thiserror::Error;
 use crate::types::{ChatId, ResponseParameters, Seconds};
 
 /// An error caused by sending a request to Telegram.
-#[derive(Debug, Error, Clone)]
+#[derive(derive_more::Debug, derive_more::Display, derive_more::From, Clone)]
 pub enum RequestError {
     /// A Telegram API error.
-    #[error("A Telegram's error: {0}")]
-    Api(#[from] ApiError),
+    #[display("A Telegram's error: {_0}")]
+    #[from]
+    Api(ApiError),
 
     /// The group has been migrated to a supergroup with the specified
     /// identifier.
-    #[error("The group has been migrated to a supergroup with ID #{0}")]
+    #[display("The group has been migrated to a supergroup with ID #{_0}")]
     MigrateToChatId(ChatId),
 
     /// In case of exceeding flood control, the number of seconds left to wait
     /// before the request can be repeated.
-    #[error("Retry after {0}")]
+    #[display("Retry after {_0}")]
     RetryAfter(Seconds),
 
     /// Network error while sending a request to Telegram.
-    #[error("A network error: {0}")]
+    #[display("A network error: {_0}")]
     // NOTE: this variant must not be created by anything except the explicit From impl
-    Network(#[source] Arc<reqwest::Error>),
+    Network(Arc<reqwest::Error>),
 
     /// Error while parsing a response from Telegram.
     ///
-    /// If you've received this error, please, [open an issue] with the
-    /// description of the error.
-    ///
-    /// [open an issue]: https://github.com/teloxide/teloxide/issues/new
-    #[error("An error while parsing JSON: {source} (raw: {raw:?})")]
+    /// The parser may report line and column zero when the location is unknown.
+    #[debug("InvalidJson({:?} at line {}, column {})", source.classify(), source.line(), source.column())]
+    #[display("An error while parsing JSON ({:?} at line {}, column {})", source.classify(), source.line(), source.column())]
     InvalidJson {
-        #[source]
+        /// The parser message may contain private values. Inspect this field
+        /// explicitly. `Debug`, `Display` and [`std::error::Error::source`]
+        /// omit the message.
         source: Arc<serde_json::Error>,
-        /// The raw string JSON that couldn't been parsed
+        /// The raw response body. This may contain private data and is
+        /// omitted from both `Debug` and `Display`.
         raw: Box<str>,
     },
 
     /// Occurs when trying to send a file to Telegram.
-    #[error("An I/O error: {0}")]
-    Io(#[from] Arc<io::Error>),
+    #[display("An I/O error: {_0}")]
+    #[from]
+    Io(Arc<io::Error>),
+}
+
+// thiserror automatically exposes fields named `source` to error-chain
+// reporters.
+impl std::error::Error for RequestError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::Api(err) => Some(err),
+            Self::Network(err) => Some(err),
+            Self::Io(err) => Some(err),
+            Self::InvalidJson { .. } | Self::MigrateToChatId(_) | Self::RetryAfter(_) => None,
+        }
+    }
 }
 
 /// An error caused by downloading a file.
@@ -854,6 +870,33 @@ pub(crate) fn hide_token(mut error: reqwest::Error) -> reqwest::Error {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn invalid_json_hides_values_in_parser_errors() {
+        let raw = r#""private-sentinel""#;
+        let source = serde_json::from_str::<u32>(raw).unwrap_err();
+        assert!(source.to_string().contains("private-sentinel"));
+        let err = super::RequestError::InvalidJson { source: source.into(), raw: raw.into() };
+        assert!(std::error::Error::source(&err).is_none());
+        for message in [err.to_string(), format!("{err:?}")] {
+            assert!(!message.contains("private-sentinel"));
+            assert!(message.contains("Data at line 1, column "));
+        }
+    }
+
+    #[test]
+    fn other_request_errors_preserve_their_sources() {
+        use super::{ApiError, RequestError};
+        use std::{error::Error, io, sync::Arc};
+
+        let api = RequestError::from(ApiError::BotBlocked);
+        assert!(api.source().unwrap().is::<ApiError>());
+        let io = RequestError::from(Arc::new(io::Error::other("test")));
+        assert!(io.source().unwrap().is::<Arc<io::Error>>());
+        let network =
+            RequestError::from(reqwest::Client::new().get("invalid url").build().unwrap_err());
+        assert!(network.source().unwrap().is::<Arc<reqwest::Error>>());
+    }
+
     #[test]
     fn custom_result() {
         use super::ApiError;

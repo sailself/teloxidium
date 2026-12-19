@@ -224,6 +224,15 @@ mod tests {
         assert_matches!(res, [Update { id: UpdateId(0), kind: UpdateKind::PollAnswer(_) }]);
     }
 
+    #[test]
+    fn invalid_update_batch_keeps_raw_data_out_of_diagnostics() {
+        let json = r#"{"ok":true,"result":[{"update_id":"private-sentinel"}]}"#;
+        let err = deserialize_response::<Vec<Update>>(json.to_owned()).unwrap_err();
+        assert!(std::error::Error::source(&err).is_none());
+        assert!(!format!("{err:?} {err}").contains("private-sentinel"));
+        assert_matches!(err, RequestError::InvalidJson { raw, .. } if raw.as_ref() == json);
+    }
+
     /// Check that `get_updates` can work with malformed updates.
     #[test]
     fn update_err() {
